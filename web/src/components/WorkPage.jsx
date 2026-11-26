@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, ChevronLeft, Maximize2, Eye, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
 import { api } from "../api";
 import { formatJalali, toFa, jalaliToISO } from "../jalali";
@@ -12,6 +12,7 @@ import { PageSkeleton } from "./States.jsx";
 import { VodRow } from "./Vod.jsx";
 import { thumbOf } from "../thumbs";
 import WorkInsights from "./Insights.jsx";
+import { enqueue, registerTarget, useUploads, summarize, appendToWorkEditDraft } from "../uploads";
 
 /* compact number display */
 function fmtNum(n) {
@@ -56,12 +57,16 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
   const [axisList,    setAxisList]    = useState([]);
   const [campList,    setCampList]    = useState([]);
   const [activeIdx,   setActiveIdx]   = useState(0);
-  const [uploadPct,   setUploadPct]   = useState(null);
   const [linkUrl,     setLinkUrl]     = useState("");
   const stageRef = useRef(null);
   const stripRef = useRef(null);
   const swipeX = useRef(null);
   const mediaFileRef = useRef(null);
+  // the edit draft as soon as load() has it, so a finished background upload
+  // knows whether to append into state (page ready) or into the stored draft
+  const draftReady = useRef(null);
+  const uploadKey = `workedit:${workId}`;
+  const uploadSum = summarize(useUploads(uploadKey));
 
   useEffect(() => {
     if (!admin) return;
@@ -91,6 +96,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
         const saved = JSON.parse(localStorage.getItem(editDraftKey(workId)) || "null");
         if (saved) initialDraft = saved;
       } catch {}
+      draftReady.current = initialDraft;
       setDraft(initialDraft);
       const sim = await api.similar(workId);
       setSimilar(Array.isArray(sim) ? sim.map(normalize) : []);
@@ -99,6 +105,16 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
     }
   };
   useEffect(() => { load(); setActiveIdx(0); }, [workId]);
+
+  // uploads finishing while this page is open land straight in the draft;
+  // otherwise the queue appends them to the stored draft (see uploads.js)
+  useLayoutEffect(() => registerTarget(uploadKey, (item) => {
+    if (!draftReady.current) return false;
+    setDraft((d) => {
+      const base = d || draftReady.current;
+      return { ...base, media: [...(base.media || []), item] };
+    });
+  }), [uploadKey]);
 
   // persist edits to localStorage so navigating away or a refresh mid-edit doesn't lose them
   useEffect(() => {
@@ -391,19 +407,23 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
     if (t.startsWith("image")) return "image";
     return mediaKind(file.name, "image");
   };
-  const onAddFiles = async (e) => {
+  // files go to the global upload queue, so leaving this page doesn't stop them
+  const onAddFiles = (e) => {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setUploadPct({ i: i + 1, n: files.length, pct: 0 });
-      try {
-        const { url } = await api.uploadWithProgress(file, (pct) => setUploadPct({ i: i + 1, n: files.length, pct }));
-        if (url) setDraft((d) => ({ ...d, media: [...(d.media || []), { url, kind: kindOf(file) }] }));
-      } catch (err) {}
-    }
-    setUploadPct(null);
     if (mediaFileRef.current) mediaFileRef.current.value = "";
+    if (!files.length) return;
+    const wid = workId;
+    enqueue(files, {
+      key: uploadKey,
+      label: `اثر «${work?.title || ""}»`,
+      view: { name: "work", id: projectId, workId: wid },
+      makeItem: (file, url) => ({ url, kind: kindOf(file) }),
+      mountedNote: "به فهرست فایل‌های اثر اضافه شد؛ «ذخیرهٔ تغییرات» را بزنید.",
+      fallback: async (item) => {
+        await appendToWorkEditDraft(wid, item);
+        return "به پیش‌نویس اثر اضافه شد؛ صفحهٔ اثر را باز کنید و «ذخیرهٔ تغییرات» را بزنید.";
+      },
+    });
   };
   const addDraftLink = () => {
     const u = linkUrl.trim();
@@ -530,11 +550,12 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                   <button className="mini" onClick={addDraftLink} title="افزودن لینک"><Link2 size={14} /></button>
                 </div>
               </div>
-              {uploadPct && (
+              {uploadSum && (
                 <div className="upload-progress">
-                  <div className="upload-progress-bar" style={{ width: uploadPct.pct + "%" }} />
+                  <div className="upload-progress-bar" style={{ width: uploadSum.pct + "%" }} />
                   <span className="upload-progress-t">
-                    فایل {toFa(uploadPct.i)} از {toFa(uploadPct.n)} — {toFa(uploadPct.pct)}٪
+                    {uploadSum.uploading ? `${uploadSum.name} — ${toFa(uploadSum.pct)}٪` : "در صف بارگذاری…"}
+                    {uploadSum.n > 1 ? ` · ${toFa(uploadSum.n)} فایل در صف` : ""}
                   </span>
                 </div>
               )}

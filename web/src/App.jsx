@@ -16,6 +16,7 @@ import Login from "./components/Login.jsx";
 import PublicWorkPage from "./components/PublicWorkPage.jsx";
 import { confirmDialog } from "./components/Dialog.jsx";
 import { AppSkeleton } from "./components/States.jsx";
+import UploadQueue from "./components/UploadQueue.jsx";
 
 // URL <-> view mapping, so refreshing the page (or sharing a link) keeps
 // the user on the same screen instead of always bouncing to "home".
@@ -452,6 +453,7 @@ export default function App() {
 
         {view.name === "work" && (
           <WorkPage
+            key={view.workId}
             workId={view.workId} projectId={view.id} admin={admin} canEditEngagement={canEditEngagement} isOwner={isOwner}
             platforms={platforms} reloadMeta={loadMeta}
             goBack={() => go({ name: "project", id: view.id })}
@@ -482,6 +484,9 @@ export default function App() {
           Based on <span className="brand-vivide">Vivide</span>
         </span>
       </footer>
+
+      {/* global upload queue: uploads keep running while moving between pages */}
+      <UploadQueue onOpen={go} />
     </div>
   );
 }

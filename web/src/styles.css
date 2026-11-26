@@ -2815,3 +2815,52 @@ select{cursor:pointer}
   display:inline-block;margin-top:3px;padding:1px 9px;border-radius:20px;font-size:11.5px;font-weight:600;
   color:var(--gold);background:var(--gold-soft);
 }
+
+/* ---- صف سراسری بارگذاری (پنل شناور، در همهٔ صفحه‌ها) ---- */
+.uq{
+  position:fixed;bottom:16px;left:16px;z-index:var(--z-toast);
+  width:360px;max-width:calc(100vw - 32px);
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);
+  box-shadow:0 14px 40px rgba(var(--shadow-rgb),.45);overflow:hidden;
+  animation:fadeIn .2s ease;
+}
+.uq-head{display:flex;align-items:center}
+.uq-toggle{
+  flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;min-width:0;
+  background:none;border:0;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;text-align:start;
+}
+.uq-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uq-x{background:none;border:0;color:var(--muted);padding:10px 12px;cursor:pointer;display:flex}
+.uq-x:hover{color:var(--ink)}
+.uq-pulse{color:var(--gold);animation:uqPulse 1.4s ease-in-out infinite}
+.uq-err-ic{color:var(--coral)}
+.uq-ok-ic{color:var(--green)}
+@keyframes uqPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.uq-mini-bar{height:3px;background:var(--bg2)}
+.uq-mini-bar span,.uq-bar span{display:block;height:100%;background:var(--gold);transition:width .2s}
+.uq-list{max-height:min(46vh,360px);overflow-y:auto;border-top:1px solid var(--line)}
+.uq-item{padding:8px 12px;border-bottom:1px solid var(--line-soft)}
+.uq-item:last-child{border-bottom:0}
+.uq-row{display:flex;align-items:center;gap:7px;font-size:12.5px}
+.uq-st{display:flex;color:var(--muted)}
+.s-uploading .uq-st{color:var(--gold)}
+.s-done .uq-st{color:var(--green)}
+.s-error .uq-st{color:var(--coral)}
+.s-canceled{opacity:.6}
+.uq-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.uq-meta{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.uq-btn{
+  width:24px;height:24px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer;
+}
+.uq-btn:hover{color:var(--gold);border-color:var(--gold)}
+.uq-bar{height:4px;border-radius:4px;background:var(--bg2);overflow:hidden;margin-top:6px}
+.uq-sub{font-size:11.5px;color:var(--faint);margin-top:4px;line-height:1.6}
+.uq-target{background:none;border:0;padding:0;color:var(--muted);font-size:11.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.uq-target:hover{color:var(--gold)}
+.uq-msg.ok{color:var(--green)}
+.uq-msg.err{color:var(--coral)}
+@media(max-width:680px){
+  .uq{left:12px;right:12px;bottom:12px;width:auto;max-width:none}
+}
+@media print{.uq{display:none}}

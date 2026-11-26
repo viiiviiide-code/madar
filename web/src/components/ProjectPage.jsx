@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronRight, Plus, Trash2, MoveRight, MoveLeft, Search, ArrowUpDown,
@@ -14,6 +14,7 @@ import { api } from "../api";
 import { formatJalali, toFa, faToEn, jalaliToISO, isValidISO } from "../jalali";
 import KeywordInput from "./KeywordInput.jsx";
 import CopyWorkModal from "./CopyWorkModal.jsx";
+import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, cancelTarget } from "../uploads";
 
 /* remembers the works-list view (filters + grid/list mode) and which work was last
    opened, per activity, so coming back from a work's page restores exactly where the
@@ -78,7 +79,8 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkCopyOpen, setBulkCopyOpen] = useState(false);
   const teaserRef  = useRef(null);
-  const [teaserPct, setTeaserPct] = useState(null);
+  const teaserSum = summarize(useUploads(`teaser:${projectId}`));
+  const teaserPct = teaserSum ? teaserSum.pct : null;
   const [editActOpen, setEditActOpen] = useState(false);
   const [editAct, setEditAct] = useState(null);
   const videoRef   = useRef(null);
@@ -115,6 +117,8 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   };
 
   useEffect(() => { loadProject(); }, [projectId, refresh]);
+  // a teaser upload finished while this activity is open → show it
+  useEffect(() => registerTarget(`teaser:${projectId}`, () => { loadProject(); }), [projectId]);
   useEffect(() => {
     const t = setTimeout(loadWorks, q ? 250 : 0);
     return () => clearTimeout(t);
@@ -197,18 +201,22 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
     await api.saveStats(project.id, stats);
   };
 
-  const onTeaser = async (e) => {
+  // the teaser goes through the global upload queue: it is saved on the activity
+  // as soon as the upload finishes, even if the user has moved to another page
+  const onTeaser = (e) => {
     const file = e.target.files?.[0];
+    if (teaserRef.current) teaserRef.current.value = "";
     if (!file) return;
-    setTeaserPct(0);
-    try {
-      const { url } = await api.uploadWithProgress(file, (pct) => setTeaserPct(pct));
-      await api.updateProject(project.id, { teaser_url: url });
-      await loadProject();
-    } finally {
-      setTeaserPct(null);
-      if (teaserRef.current) teaserRef.current.value = "";
-    }
+    const pid = project.id;
+    enqueue([file], {
+      key: `teaser:${pid}`,
+      label: `تیزر «${project.title}»`,
+      view: { name: "project", id: pid },
+      deliver: async ({ url }) => {
+        await api.updateProject(pid, { teaser_url: url });
+        return "تیزر فعالیت ذخیره شد.";
+      },
+    });
   };
 
   const openActivityEdit = () => {
@@ -945,8 +953,10 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
   }));
   const [fileName,  setFileName]  = useState("");
   const [mediaList, setMediaList] = useState(() => (!copyFrom && savedDraft?.mediaList) || []);   // [{url, kind, name}]
-  const [uploading, setUploading] = useState(false);
-  const [uploadPct, setUploadPct] = useState(null);
+  // copy-flow forms keep no draft, so give each its own queue target
+  const uploadKey = useRef(copyFrom ? `newwork-copy:${projectId}:${Date.now()}` : `newwork:${projectId}`).current;
+  const uploadSum = summarize(useUploads(uploadKey));
+  const uploading = !!uploadSum;
   const [addType,   setAddType]   = useState(false);
   const [newType,   setNewType]   = useState({ key: "", label: "" });
   const [importing, setImporting] = useState(false);
@@ -976,23 +986,31 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
     return mediaKind(file.name, "image"); // MIME missing → detect by extension
   };
 
-  const pick = async (e) => {
+  // finished uploads land in this form while it's open; when it's closed they
+  // go into the saved draft (normal form) — see uploads.js
+  useLayoutEffect(() => registerTarget(uploadKey, (item) => {
+    setMediaList((prev) => [...prev, item]);
+  }), [uploadKey]);
+
+  // files go to the global upload queue, so they keep uploading even if the
+  // form is closed or the user moves to another page
+  const pick = (e) => {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    setUploading(true);
-    const added = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setUploadPct({ i: i + 1, n: files.length, pct: 0 });
-      try {
-        const { url } = await api.uploadWithProgress(file, (pct) => setUploadPct({ i: i + 1, n: files.length, pct }));
-        if (url) added.push({ url, kind: kindOf(file), name: file.name });
-      } catch (err) { /* skip failed file */ }
-    }
-    setMediaList((prev) => [...prev, ...added]);
-    setUploading(false);
-    setUploadPct(null);
     if (fileRef.current) fileRef.current.value = "";
+    if (!files.length) return;
+    enqueue(files, {
+      key: uploadKey,
+      label: copyFrom ? `کپی «${copyFrom.title}»` : "اثر جدید (پیش‌نویس)",
+      view: { name: "project", id: projectId },
+      makeItem: (file, url) => ({ url, kind: kindOf(file), name: file.name }),
+      mountedNote: "به فرم ثبت اثر اضافه شد.",
+      fallback: copyFrom
+        ? () => "فرم کپی بسته شده بود؛ فایل بارگذاری شد ولی به اثری وصل نشد."
+        : (item) => {
+            appendToNewWorkDraft(projectId, item);
+            return "به پیش‌نویس اثر جدید اضافه شد؛ «افزودن اثر» را باز کنید.";
+          },
+    });
   };
 
   const addLink = () => {
@@ -1197,8 +1215,8 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
           {/* multi-file gallery upload */}
           <div className="media-upload">
             <div className="media-upload-row">
-              <button className="btn light sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                <Upload size={14} /> {uploading ? "در حال بارگذاری…" : "افزودن فایل‌ها (چند فایل مجاز است)"}
+              <button className="btn light sm" onClick={() => fileRef.current?.click()}>
+                <Upload size={14} /> افزودن فایل‌ها (چند فایل مجاز است)
               </button>
               <input ref={fileRef} type="file" hidden multiple onChange={pick}
                 accept="image/*,video/*,audio/*" />
@@ -1210,11 +1228,12 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
                 <button className="mini" onClick={addLink} title="افزودن لینک"><Link2 size={14} /></button>
               </div>
             </div>
-            {uploadPct && (
+            {uploadSum && (
               <div className="upload-progress">
-                <div className="upload-progress-bar" style={{ width: uploadPct.pct + "%" }} />
+                <div className="upload-progress-bar" style={{ width: uploadSum.pct + "%" }} />
                 <span className="upload-progress-t">
-                  فایل {toFa(uploadPct.i)} از {toFa(uploadPct.n)} — {toFa(uploadPct.pct)}٪
+                  {uploadSum.uploading ? `${uploadSum.name} — ${toFa(uploadSum.pct)}٪` : "در صف بارگذاری…"}
+                  {uploadSum.n > 1 ? ` · ${toFa(uploadSum.n)} فایل در صف` : ""}
                 </span>
               </div>
             )}
@@ -1236,8 +1255,11 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
           </div>
 
           <div className="af-row">
-            <button className="btn ghost sm" onClick={() => { clearWorkDraft(DRAFT_KEY); onClose?.(); }}>انصراف</button>
-            <button className="btn gold sm" disabled={!f.title} onClick={submit}>ثبت اثر</button>
+            <button className="btn ghost sm" onClick={() => { cancelTarget(uploadKey); clearWorkDraft(DRAFT_KEY); onClose?.(); }}>انصراف</button>
+            <button className="btn gold sm" disabled={!f.title || uploading} onClick={submit}
+              title={uploading ? "صبر کنید تا بارگذاری فایل‌ها تمام شود" : undefined}>
+              {uploading ? "در انتظار بارگذاری…" : "ثبت اثر"}
+            </button>
           </div>
         </>
       )}

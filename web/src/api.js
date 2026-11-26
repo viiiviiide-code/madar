@@ -129,9 +129,16 @@ export const api = {
     return fetch("/api/upload", { method: "POST", headers: { ...authHeaders() }, body: fd }).then(j);
   },
   // XHR-based upload with real progress percentage (fetch doesn't expose upload progress)
-  uploadWithProgress: (file, onProgress) =>
+  // optional `signal` (AbortController) cancels the upload; network failures are
+  // rejected with err.network = true so the upload queue can retry them.
+  uploadWithProgress: (file, onProgress, signal) =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      if (signal) {
+        if (signal.aborted) { reject(Object.assign(new Error("لغو شد"), { aborted: true })); return; }
+        signal.addEventListener("abort", () => xhr.abort(), { once: true });
+      }
+      xhr.onabort = () => reject(Object.assign(new Error("لغو شد"), { aborted: true }));
       xhr.open("POST", "/api/upload");
       const t = auth.getToken();
       if (t) xhr.setRequestHeader("Authorization", "Bearer " + t);
@@ -144,9 +151,12 @@ export const api = {
           const data = JSON.parse(xhr.responseText);
           if (xhr.status >= 200 && xhr.status < 300) resolve(data);
           else reject(new Error(data?.error || "خطا در بارگذاری"));
-        } catch { reject(new Error("خطا در بارگذاری")); }
+        } catch {
+          // e.g. nginx 413/502 HTML pages instead of JSON
+          reject(new Error(xhr.status === 413 ? "حجم فایل بیش از حد مجاز است" : "خطا در بارگذاری"));
+        }
       };
-      xhr.onerror = () => reject(new Error("خطا در ارتباط با سرور"));
+      xhr.onerror = () => reject(Object.assign(new Error("خطا در ارتباط با سرور"), { network: true }));
       const fd = new FormData();
       fd.append("file", file);
       xhr.send(fd);
