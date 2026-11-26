@@ -13,10 +13,34 @@ function fmtNum(n) {
 // Read-only, no-login view of a single work — reached via a share token
 // (see api.getShareLink). Shows only that one work and its own content;
 // nothing else in the app is reachable from here.
+// No downloads on the share page: players have no download/PiP/cast options,
+// right-click, drag and long-press save are blocked, and files come through the
+// guarded /api/public/media route (see server.js), never their real address.
+const noSave = (e) => e.preventDefault();
+const PLAYER_PROPS = {
+  controlsList: "nodownload noremoteplayback noplaybackrate",
+  disablePictureInPicture: true,
+  disableRemotePlayback: true,
+  onContextMenu: noSave,
+};
+
 export default function PublicWorkPage({ token }) {
   const [work, setWork] = useState(null);
   const [error, setError] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
+
+  // block the page-wide context menu and Ctrl/Cmd+S while this page is open
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) e.preventDefault();
+    };
+    document.addEventListener("contextmenu", noSave);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("contextmenu", noSave);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   useEffect(() => {
     api.publicWork(token)
@@ -51,7 +75,7 @@ export default function PublicWorkPage({ token }) {
   const isImg = item && item.kind !== "video" && item.kind !== "audio";
 
   return (
-    <div className="app public-app">
+    <div className="app public-app no-save-zone" onDragStart={noSave}>
       <header className="topbar">
         <div className="topbar-right">
           <span className="brand">
@@ -75,12 +99,12 @@ export default function PublicWorkPage({ token }) {
               {!item && links.length === 0 && <Media work={work} big />}
               {item && item.kind === "video" && (
                 <div className="media-wrap media-wrap-big">
-                  <video key={item.url} className="media media-contain" src={item.url} controls playsInline />
+                  <video key={item.url} className="media media-contain" src={item.url} controls playsInline {...PLAYER_PROPS} />
                 </div>
               )}
               {item && isImg && (
                 <div className="media-wrap media-wrap-big">
-                  <img className="media media-contain" src={item.url} alt={work.title} />
+                  <img className="media media-contain no-save" src={item.url} alt={work.title} draggable={false} onContextMenu={noSave} />
                 </div>
               )}
             </div>}
@@ -92,7 +116,7 @@ export default function PublicWorkPage({ token }) {
                     onClick={() => setActiveIdx(i)} title={`فایل ${toFa(i + 1)}`}>
                     {m.kind === "video"
                       ? <VideoThumb url={m.url} className="gs-img" />
-                      : <img className="gs-img" src={m.url} alt="" />}
+                      : <img className="gs-img no-save" src={m.url} alt="" draggable={false} onContextMenu={noSave} />}
                   </button>
                 ))}
               </div>
@@ -105,7 +129,7 @@ export default function PublicWorkPage({ token }) {
                     <div className="audio-cover" style={{ background: gradFor(work.id) }}><Music size={24} strokeWidth={1.6} /></div>
                     <div className="audio-body">
                       <div className="audio-t">{audios.length > 1 ? `موسیقی ${toFa(i + 1)}` : "موسیقی"}</div>
-                      <audio src={a.url} controls preload="metadata" onPlay={(e) => document.querySelectorAll(".audio-card audio").forEach((x) => { if (x !== e.currentTarget) x.pause(); })} />
+                      <audio src={a.url} controls preload="metadata" {...PLAYER_PROPS} onPlay={(e) => document.querySelectorAll(".audio-card audio").forEach((x) => { if (x !== e.currentTarget) x.pause(); })} />
                     </div>
                   </div>
                 ))}

@@ -42,10 +42,92 @@ app.post("/api/login", (req, res) => {
 /* ---------- public, no-login work page (share link) ---------- */
 // looked up by an unguessable random token, never by the work's real id, so this
 // stays open even though everything else under /api requires login below.
+//
+// No downloads from the share page: the response never contains the real
+// /uploads/... file addresses. Uploaded files are streamed through
+// /api/public/media/:token/:mediaId instead, which only answers the page's own
+// <video>/<img>/<audio> elements (see publicMediaAllowed) and stops working as
+// soon as the share link is revoked.
+const PUBLIC_EXT_KIND = {
+  video: ["mp4", "webm", "mov", "mkv", "avi", "m4v", "ogv"],
+  audio: ["mp3", "wav", "ogg", "oga", "m4a", "aac", "flac", "opus"],
+  image: ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "avif"],
+};
+function publicKindOf(url, fallback) {
+  if (fallback === "link") return "link";
+  const ext = String(url || "").toLowerCase().split(/[?#]/)[0].split(".").pop();
+  for (const k of Object.keys(PUBLIC_EXT_KIND)) if (PUBLIC_EXT_KIND[k].includes(ext)) return k;
+  return fallback || "image";
+}
+const isUploadUrl = (u) => /^\/uploads\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(u || ""));
+
 app.get("/api/public/works/:token", (req, res) => {
   const w = db.prepare("SELECT * FROM works WHERE share_token=?").get(req.params.token);
   if (!w) return res.status(404).json({ error: "لینک نامعتبر است یا حذف شده" });
-  res.json(hydrateWork(w));
+  const full = hydrateWork(w);
+  const base = "/api/public/media/" + encodeURIComponent(req.params.token) + "/";
+  const toPublic = (url, kind, id) => {
+    const k = publicKindOf(url, kind);
+    if (isUploadUrl(url)) return { kind: k, url: base + id };
+    if (k === "link" || /^https?:\/\//i.test(String(url || ""))) return { kind: k === "link" ? "link" : k, url };
+    return null;   // anything else (unknown local path) is simply not shown
+  };
+  let media = full.media.map((m) => toPublic(m.url, m.kind, m.id)).filter(Boolean);
+  if (!media.length && full.url) {
+    const one = toPublic(full.url, full.type, "main");
+    if (one) media = [one];
+  }
+  // only what the share page shows — no internal ids, tokens or file paths
+  res.set("Cache-Control", "no-store");
+  res.json({
+    id: full.id, title: full.title, type: full.type, descr: full.descr,
+    axis: full.axis, campaign: full.campaign, event_date: full.event_date,
+    keywords: full.keywords,
+    platformViews: full.platformViews.map((pv) => ({
+      platform_id: pv.platform_id, label: pv.label, logo_url: pv.logo_url,
+      views: pv.views, likes: pv.likes, comments: pv.comments,
+    })),
+    media,
+  });
+});
+
+// Browsers mark how a request will be used (Sec-Fetch-Dest). The page's own media
+// elements send video/audio/image; typing the address, "open in new tab" and
+// "save as" send document/empty, so they are refused. A few players (older iOS
+// Safari's media stack) send no Sec-Fetch headers at all; those are accepted only
+// when they come from this share page itself (Referer carries the token).
+function publicMediaAllowed(req) {
+  const dest = req.get("sec-fetch-dest");
+  if (dest) {
+    const site = String(req.get("sec-fetch-site") || "");
+    return ["video", "audio", "image"].includes(dest) && site === "same-origin";
+  }
+  const ref = String(req.get("referer") || "");
+  const host = String(req.get("host") || "");
+  let u;
+  try { u = new URL(ref); } catch { return false; }
+  return !!host && u.host === host && u.searchParams.get("token") === req.params.token;
+}
+
+app.get("/api/public/media/:token/:mediaId", (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (!publicMediaAllowed(req)) return res.status(403).json({ error: "دسترسی مجاز نیست" });
+  const w = db.prepare("SELECT id, url FROM works WHERE share_token=?").get(req.params.token);
+  if (!w) return res.status(404).json({ error: "not found" });
+  let url = null;
+  if (req.params.mediaId === "main") {
+    const has = db.prepare("SELECT COUNT(*) c FROM work_media WHERE work_id=?").get(w.id).c;
+    if (!has) url = w.url;
+  } else {
+    const m = db.prepare("SELECT url FROM work_media WHERE id=? AND work_id=?").get(req.params.mediaId, w.id);
+    url = m && m.url;
+  }
+  if (!isUploadUrl(url)) return res.status(404).json({ error: "not found" });
+  const file = path.join(UP, url.slice("/uploads/".length));
+  if (!file.startsWith(UP + path.sep) || !fs.existsSync(file)) return res.status(404).json({ error: "not found" });
+  res.set("Content-Disposition", "inline");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.sendFile(file, { headers: { "Cache-Control": "private, no-store" }, lastModified: false, etag: false });
 });
 
 // همه چیز زیر /api از این به بعد نیاز به ورود دارد؛ لاگین از قبل تعریف شده و مستثناست.

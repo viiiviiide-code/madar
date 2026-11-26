@@ -2864,3 +2864,10 @@ select{cursor:pointer}
   .uq{left:12px;right:12px;bottom:12px;width:auto;max-width:none}
 }
 @media print{.uq{display:none}}
+
+/* ---- share page: no saving media (long-press / drag / selection of media) ---- */
+.no-save-zone img,.no-save-zone video,.no-save-zone audio{
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;
+}
+.no-save-zone img.no-save{pointer-events:none}
+.no-save-zone .gs-thumb img.no-save{pointer-events:none}
