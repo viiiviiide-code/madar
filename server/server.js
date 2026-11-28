@@ -599,6 +599,24 @@ app.put("/api/templates/:id/header-title", requireAdmin, (req, res) => {
   db.prepare("UPDATE templates SET header_title=? WHERE id=?").run(v || null, req.params.id);
   res.json({ id: Number(req.params.id), header_title: v || null });
 });
+// manual order of a template's activities: body { ids: [projectId, ...] } in the new order.
+// ids must be exactly this template's activities; anything else is rejected.
+app.put("/api/templates/:id/order", requireAdmin, (req, res) => {
+  const tpl = db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id);
+  if (!tpl) return res.status(404).json({ error: "not found" });
+  if (tpl.locked && !isOwnerReq(req)) {
+    return res.status(403).json({ error: "این تمپلیت قفل شده — فقط مالک آرشیو می‌تواند ترتیبش را عوض کند." });
+  }
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.map(Number) : null;
+  const own = db.prepare("SELECT id FROM projects WHERE template_id=?").all(tpl.id).map((r) => r.id);
+  if (!ids || ids.length !== own.length || new Set(ids).size !== ids.length || !ids.every((id) => own.includes(id))) {
+    return res.status(400).json({ error: "فهرست فعالیت‌ها با این تمپلیت جور نیست؛ صفحه را تازه کنید و دوباره امتحان کنید." });
+  }
+  if (ids.some((id) => !canSeeProject(req, id))) return res.status(403).json({ error: "دسترسی به همهٔ فعالیت‌های این تمپلیت را نداری" });
+  const set = db.prepare("UPDATE projects SET sort_order=? WHERE id=? AND template_id=?");
+  db.transaction(() => ids.forEach((id, i) => set.run(i + 1, id, tpl.id)))();
+  res.json({ ok: true, ids });
+});
 // lock/unlock — a switch only the archive owner can flip. everyone else keeps
 // full read access and can still duplicate works out of a locked template; they
 // just can't add/edit/delete anything inside it (enforced at each route above).
@@ -625,7 +643,7 @@ app.get("/api/projects", (req, res) => {
   const { from, to, templateId } = req.query;
   let rows;
   if (templateId) {
-    rows = db.prepare("SELECT * FROM projects WHERE template_id=? ORDER BY start_date").all(templateId);
+    rows = db.prepare("SELECT * FROM projects WHERE template_id=? ORDER BY sort_order IS NULL, sort_order, start_date, id").all(templateId);
   } else if (from && to) {
     rows = db.prepare(
       "SELECT * FROM projects WHERE start_date IS NOT NULL AND start_date BETWEEN ? AND ? ORDER BY start_date"
@@ -647,7 +665,7 @@ app.get("/api/projects", (req, res) => {
 });
 
 app.get("/api/projects/all", (req, res) => {
-  let rows = db.prepare("SELECT id,title,sub,start_date,end_date,template_id FROM projects ORDER BY start_date").all();
+  let rows = db.prepare("SELECT id,title,sub,start_date,end_date,template_id FROM projects ORDER BY sort_order IS NULL, sort_order, start_date, id").all();
   if (isRestricted(req.user)) {
     const allowed = visibleProjectIdSet(req.user);
     rows = rows.filter((p) => allowed.has(p.id));
@@ -696,6 +714,10 @@ app.put("/api/projects/:id", requireAdmin, (req, res) => {
   db.prepare(
     `UPDATE projects SET title=?,sub=?,start_date=?,end_date=?,teaser_url=?,node_x=?,node_y=?,node_size=?,node_font=?,node_bold=?,orbit=?,template_id=?,hide_stats=? WHERE id=?`
   ).run(b.title, b.sub, b.start_date, b.end_date ?? null, b.teaser_url, b.node_x, b.node_y, b.node_size, b.node_font, b.node_bold, b.orbit, b.template_id ?? null, b.hide_stats ? 1 : 0, req.params.id);
+  // moved to another template → its old position means nothing there; goes to the end
+  if (String(b.template_id ?? "") !== String(cur.template_id ?? "")) {
+    db.prepare("UPDATE projects SET sort_order=NULL WHERE id=?").run(req.params.id);
+  }
   res.json(hydrateProject(db.prepare("SELECT * FROM projects WHERE id=?").get(req.params.id)));
 });
 
@@ -874,7 +896,7 @@ app.get("/api/templates/:id/report", (req, res) => {
     return res.status(403).json({ error: "دسترسی نداری" });
   }
 
-  let projects = db.prepare("SELECT id,title,hide_stats FROM projects WHERE template_id=? ORDER BY start_date").all(templateId);
+  let projects = db.prepare("SELECT id,title,hide_stats FROM projects WHERE template_id=? ORDER BY sort_order IS NULL, sort_order, start_date, id").all(templateId);
   const tplHidden = !!(db.prepare("SELECT hide_stats FROM templates WHERE id=?").get(templateId) || {}).hide_stats;
   if (isRestricted(req.user)) {
     const allowed = visibleProjectIdSet(req.user);

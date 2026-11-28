@@ -164,6 +164,9 @@ addCol("templates", "header_title", "TEXT"); // optional custom text for the top
 addCol("works", "hide_stats", "INTEGER DEFAULT 0");
 addCol("projects", "hide_stats", "INTEGER DEFAULT 0");
 addCol("templates", "hide_stats", "INTEGER DEFAULT 0");
+// manual order of a template's activities (drag & drop). NULL = not ordered yet → after the
+// ordered ones, by start date. only used inside a template; date views stay chronological
+addCol("projects", "sort_order", "INTEGER");
 addCol("users", "owner", "INTEGER DEFAULT 0"); // "archive owner" — the only account that can touch a locked template
 addCol("works", "copied_from_work_id", "INTEGER"); // set when a work was created via "copy to another activity" —
 // lets engagement numbers entered on the copy also roll up onto the original archive work

@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from "react"
 import { createPortal } from "react-dom";
 import {
   Search, X, Plus, ArrowRight, ArrowLeft, LogIn, Trash2, Save,
-  Layers, Edit3, Copy, ChevronDown, BarChart3, Lock,
+  Layers, Edit3, Copy, ChevronDown, BarChart3, Lock, ArrowUpDown,
 } from "lucide-react";
+import ReorderActivities from "./ReorderActivities.jsx";
 import { api } from "../api";
 import {
   MONTHS, toFa, faToEn, jMonthStartISO, jMonthEndISO, formatJalaliMonth, formatJalali, jalaliToISO,
@@ -36,6 +37,7 @@ export default function Home({
   const isNone = mode?.type === "none";
   const activeTemplate = isTemplate ? templates.find((t) => String(t.id) === String(mode.id)) : null;
   const [tplEditTarget, setTplEditTarget] = useState(null);
+  const [reorderOpen, setReorderOpen] = useState(false);
 
   // نمای صفحهٔ اول: همیشه «پرده‌ها» وقتی صفحه باز می‌شود (ورود، لاگین، برگشت از صفحات دیگر).
   // کاربر می‌تواند در همان بازدید حالت را عوض کند؛ ذخیره نمی‌شود و دفعهٔ بعد دوباره پرده‌هاست.
@@ -174,6 +176,12 @@ export default function Home({
               </button>
               {admin && (
                 <>
+                  {!(activeTemplate?.locked && !isOwner) && listReady && projects.length > 1 && (
+                    <button className="hdr-btn" title="تغییر ترتیب فعالیت‌ها (کشیدن و رها کردن)"
+                      onClick={() => setReorderOpen(true)}>
+                      <ArrowUpDown size={14} /> <span className="hdr-lbl">ترتیب</span>
+                    </button>
+                  )}
                   {!(activeTemplate?.locked && !isOwner) && (
                     <button className="hdr-btn" title="ویرایش تمپلیت"
                       onClick={() => { setTplEditTarget(activeTemplate?.id || null); setHomeTool("template"); }}>
@@ -236,6 +244,15 @@ export default function Home({
           <StageSwitcher view={view} onPick={pickView} compact />
         </div>,
         slot
+      )}
+
+      {reorderOpen && admin && isTemplate && activeTemplate && (
+        <ReorderActivities
+          templateId={activeTemplate.id} templateLabel={activeTemplate.label}
+          items={projects.filter(Boolean)}
+          onClose={() => setReorderOpen(false)}
+          onSaved={async () => { setReorderOpen(false); await load(); onProjectsChanged?.(); flash("ترتیب فعالیت‌ها ذخیره شد ✓"); }}
+        />
       )}
 
       {/* admin tool panels (opened from sidebar) */}
