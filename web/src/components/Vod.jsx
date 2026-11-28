@@ -46,7 +46,7 @@ export function VodCard({ work, typeLabel, onOpen, rank, wide, hint }) {
           <h3>{work.title}</h3>
           {hint && <span className="vod-match">{hint}</span>}
           <p>
-            <span className="vod-views"><Eye size={12} /> {fmt(work.totalViews)}</span>
+            {!work.statsHiddenBy && <span className="vod-views"><Eye size={12} /> {fmt(work.totalViews)}</span>}
             {(work.axis || work.campaign) && <span className="vod-sub">{[work.axis, work.campaign].filter(Boolean).join(" · ")}</span>}
           </p>
         </div>
@@ -209,7 +209,7 @@ export function VodBrowser({
   const rows = useMemo(() => {
     const byDate = (a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")) || b.id - a.id;
     const featured = works.filter((w) => w.featured).sort(byDate);
-    const top = [...works].sort((a, b) => (b.totalViews || 0) - (a.totalViews || 0)).filter((w) => (w.totalViews || 0) > 0);
+    const top = [...works].filter((w) => !w.statsHiddenBy).sort((a, b) => (b.totalViews || 0) - (a.totalViews || 0)).filter((w) => (w.totalViews || 0) > 0);
     const all = [...works].sort(byDate);
     const perType = types
       .map((t) => ({ t, items: works.filter((w) => String(w.type || "").split(",").includes(t.key)).sort(byDate) }))

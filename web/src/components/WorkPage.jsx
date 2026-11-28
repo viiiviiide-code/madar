@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, ChevronLeft, Maximize2, Eye, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
+import { ChevronRight, ChevronLeft, Maximize2, Eye, EyeOff, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
 import { api } from "../api";
 import { formatJalali, toFa, jalaliToISO } from "../jalali";
 import JalaliInput from "./JalaliInput.jsx";
@@ -200,6 +200,11 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
   // on a locked template unless they're the owner — copy it out and enter it
   // there instead, and it'll sync back automatically (see propagateEngagementToSource).
   const canTouchEngagement = (admin || canEditEngagement) && (!locked || isOwner);
+  // stats hidden by the activity/template win over the work's own switch; the work's
+  // switch follows the unsaved draft so the badge updates as soon as it's toggled
+  const inheritedHide = work && (work.statsHiddenBy === "template" || work.statsHiddenBy === "project") ? work.statsHiddenBy : null;
+  const statsHiddenNow = inheritedHide || ((draft ? draft.hide_stats : work?.hide_stats) ? "work" : null);
+  const seesHiddenStats = admin || canEditEngagement;
 
   const goFullscreen = () => {
     const el = stageRef.current;
@@ -297,6 +302,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
             type:       draft.type,
             keywords:   draft.keywords,
             featured:   draft.featured ? 1 : 0,
+            hide_stats: draft.hide_stats ? 1 : 0,
             platformViews: draft.platformViews,
             tv:         draft.tv || [],
             media:      draft.media || [],
@@ -590,6 +596,13 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                 <Star size={15} fill={draft.featured ? "currentColor" : "none"} /> اثر شاخص
               </button>
             )}
+            {canManage && (
+              <button className={`card-star stats-toggle ${draft.hide_stats ? "on" : ""}`}
+                title={draft.hide_stats ? "آمار این اثر دوباره نمایش داده شود" : "آمار (بازدید/لایک/کامنت) این اثر برای بازدیدکننده‌ها مخفی شود"}
+                onClick={() => setDraft({ ...draft, hide_stats: draft.hide_stats ? 0 : 1 })}>
+                <EyeOff size={15} /> {draft.hide_stats ? "آمار مخفی است" : "مخفی کردن آمار"}
+              </button>
+            )}
             {!canManage && work.featured ? <span className="featured-badge"><Star size={13} fill="currentColor" /> اثر شاخص</span> : null}
             {locked && !isOwner && (
               <span className="lock-badge" title="این تمپلیت توسط مالک آرشیو قفل شده — فقط می‌توانی کپی بگیری">
@@ -712,7 +725,16 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
           </Field>
 
           {/* platform views — social networks only; TV networks have their own section below */}
+          {(!statsHiddenNow || seesHiddenStats) && (
           <div className={`pv-block ${canTouchEngagement ? "" : "insight"}`}>
+            {statsHiddenNow && (
+              <span className="stats-hidden-note">
+                <EyeOff size={13} />
+                {statsHiddenNow === "template" ? "آمار این تمپلیت برای بازدیدکننده‌ها مخفی است"
+                  : statsHiddenNow === "project" ? "آمار این فعالیت برای بازدیدکننده‌ها مخفی است"
+                  : "آمار این اثر برای بازدیدکننده‌ها مخفی است"}
+              </span>
+            )}
             <span className="info-k">{canTouchEngagement ? "بازدید / لایک / کامنت — شبکه‌های اجتماعی" : "آمار اثر · شبکه‌های اجتماعی"}</span>
             {canTouchEngagement ? (
               <>
@@ -827,6 +849,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
               <WorkInsights work={work} />
             )}
           </div>
+          )}
 
           {/* TV broadcast conductor — networks have no views/likes/comments, only a schedule */}
           {(canTouchEngagement || work.tv.length > 0) && (
@@ -1005,7 +1028,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                 <div className="work-meta">
                   <div className="work-top">
                     <span className="chip">{w.type}</span>
-                    <span className="views"><Eye size={13} /> {fmtNum(w.totalViews)}</span>
+                    {(!w.statsHiddenBy || admin) && <span className="views"><Eye size={13} /> {fmtNum(w.totalViews)}</span>}
                   </div>
                   <h3>{w.title}</h3>
                   <p className="muted-sm">{w.keywords.slice(0, 3).join("، ")}</p>

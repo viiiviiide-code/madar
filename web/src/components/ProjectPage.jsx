@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronRight, Plus, Trash2, MoveRight, MoveLeft, Search, ArrowUpDown,
-  Upload, Play, Maximize2, Minimize2, LayoutGrid, List as ListIcon, Eye, RefreshCw, X,
+  Upload, Play, Maximize2, Minimize2, LayoutGrid, List as ListIcon, Eye, EyeOff, RefreshCw, X,
   RotateCcw, Volume2, VolumeX, Film, Info, Star, Copy, Link2, Camera, Save, Edit3, FolderInput, Lock, CheckSquare,
   SearchX, FolderOpen,
 } from "lucide-react";
@@ -187,7 +187,8 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
 
   // «حالت نمایش» (غیرمدیر): نمای شبیه پلتفرم ویدیو — هیرو + ردیف‌های افقی
   const vod = !admin;
-  const totalViews = works.reduce((s, w) => s + (Number(w.totalViews) || 0), 0);
+  // works whose stats are hidden (by the work, this activity or its template) don't count for viewers
+  const totalViews = works.filter((w) => !w.statsHiddenBy).reduce((s, w) => s + (Number(w.totalViews) || 0), 0);
 
   // a locked template can only be structurally changed by the archive owner —
   // everyone else (even other admins) can still browse it and copy works OUT,
@@ -224,6 +225,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
       title: project.title, sub: project.sub || "",
       start_date: project.start_date, end_date: project.end_date || "",
       template_id: project.template_id || "",
+      hide_stats: project.hide_stats ? 1 : 0,
     });
     setEditActOpen(true);
   };
@@ -232,6 +234,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
       title: editAct.title, sub: editAct.sub,
       start_date: editAct.start_date, end_date: editAct.end_date || null,
       template_id: editAct.template_id || null,
+      hide_stats: editAct.hide_stats ? 1 : 0,
     });
     setEditActOpen(false);
     await loadProject();
@@ -315,6 +318,15 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </div>
+            <label className="dp-row check-row">
+              <input type="checkbox" checked={!!editAct.hide_stats}
+                onChange={(e) => setEditAct({ ...editAct, hide_stats: e.target.checked ? 1 : 0 })} />
+              <span>
+                مخفی کردن آمار همهٔ آثار این فعالیت
+                <small>بازدید، لایک و کامنت آثار برای بازدیدکننده‌ها نمایش داده نمی‌شود.
+                  {project.statsHiddenBy === "template" && " (آمار این تمپلیت از قبل کامل مخفی است.)"}</small>
+              </span>
+            </label>
             <div className="dp-actions ne-actions">
               <button className="btn ghost sm danger" onClick={delActivity}><Trash2 size={14} /> حذف فعالیت</button>
               <button className="btn gold sm" disabled={!editAct.title.trim()} onClick={saveActivityEdit}><Save size={14} /> ذخیره</button>
@@ -613,7 +625,11 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                 <div className="work-meta">
                   <div className="work-top">
                     <span className="chip">{typeLabel(w.type)}</span>
-                    <span className="views"><Eye size={13} /> {fmtNum(w.totalViews)}</span>
+                    {w.statsHiddenBy && !admin ? null : (
+                      <span className="views" title={w.statsHiddenBy ? "آمار برای بازدیدکننده‌ها مخفی است" : undefined}>
+                        {w.statsHiddenBy ? <EyeOff size={13} /> : <Eye size={13} />} {fmtNum(w.totalViews)}
+                      </span>
+                    )}
                   </div>
                   <h3>{!!w.featured && <Star size={13} className="title-star" fill="currentColor" />} {w.title}</h3>
                   <p className="muted-sm">{w.axis}{w.axis && w.campaign ? " · " : ""}{w.campaign}</p>
@@ -672,7 +688,11 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                     <span>محور: {w.axis || "—"}</span>
                     <span>کمپین: {w.campaign || "—"}</span>
                     {w.event_date && <span>تاریخ: {formatJalali(w.event_date)}</span>}
-                    <span><Eye size={12} /> {fmtNum(w.totalViews)}</span>
+                    {w.statsHiddenBy && !admin ? null : (
+                      <span title={w.statsHiddenBy ? "آمار برای بازدیدکننده‌ها مخفی است" : undefined}>
+                        {w.statsHiddenBy ? <EyeOff size={12} /> : <Eye size={12} />} {fmtNum(w.totalViews)}
+                      </span>
+                    )}
                   </div>
                   {w.keywords?.length > 0 && (
                     <div className="wr-kws">

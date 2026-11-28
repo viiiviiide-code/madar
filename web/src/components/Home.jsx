@@ -403,7 +403,7 @@ function TemplatePanel({ templates, reload, onClose, flash, isOwner = false, onE
   const initial = initialEditId ? templates.find((t) => String(t.id) === String(initialEditId)) : null;
   const [editId, setEditId] = useState(initialEditId || null);
   const [edit, setEdit] = useState(initial
-    ? { label: initial.label, from_date: initial.from_date, to_date: initial.to_date, theme: initial.theme || "orbit", font: initial.font || "Vazirmatn" }
+    ? { label: initial.label, from_date: initial.from_date, to_date: initial.to_date, theme: initial.theme || "orbit", font: initial.font || "Vazirmatn", hide_stats: initial.hide_stats ? 1 : 0 }
     : null);
   const [newOpen, setNewOpen] = useState(!initialEditId);
 
@@ -416,7 +416,7 @@ function TemplatePanel({ templates, reload, onClose, flash, isOwner = false, onE
     flash("تمپلیت ساخته شد ✓");
     if (created?.id) onEnterTemplate?.(created);
   };
-  const startEdit = (t) => { setEditId(t.id); setEdit({ label: t.label, from_date: t.from_date, to_date: t.to_date, theme: t.theme || "orbit", font: t.font || "Vazirmatn" }); };
+  const startEdit = (t) => { setEditId(t.id); setEdit({ label: t.label, from_date: t.from_date, to_date: t.to_date, theme: t.theme || "orbit", font: t.font || "Vazirmatn", hide_stats: t.hide_stats ? 1 : 0 }); };
   const saveEdit = async () => {
     try {
       await api.updateTemplate(editId, edit);
@@ -466,6 +466,14 @@ function TemplatePanel({ templates, reload, onClose, flash, isOwner = false, onE
                     {TEMPLATE_FONTS.map((f) => <option key={f.key} value={f.key} style={{ fontFamily: f.key }}>{f.label} — نمونه متن فارسی</option>)}
                   </select>
                 </div>
+                <label className="dp-row check-row">
+                  <input type="checkbox" checked={!!edit.hide_stats}
+                    onChange={(e) => setEdit({ ...edit, hide_stats: e.target.checked ? 1 : 0 })} />
+                  <span>
+                    مخفی کردن آمار کل این تمپلیت
+                    <small>بازدید، لایک و کامنت همهٔ آثار همهٔ فعالیت‌های این تمپلیت (و گزارش آن) برای بازدیدکننده‌ها نمایش داده نمی‌شود.</small>
+                  </span>
+                </label>
                 <div className="dp-actions">
                   <button className="btn ghost sm" onClick={() => setEditId(null)}>انصراف</button>
                   <button className="btn gold sm" onClick={saveEdit}><Save size={13} /> ذخیره</button>

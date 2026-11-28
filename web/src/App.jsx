@@ -490,7 +490,7 @@ export default function App() {
 
         {view.name === "featured" && (
           <FeaturedWorks
-            templateId={view.tid} templateLabel={view.label}
+            templateId={view.tid} templateLabel={view.label} admin={admin}
             goBack={() => go(viewForMode({ type: "template", id: view.tid, label: view.label }))}
             openWork={(projectId, workId) => go({ name: "work", id: projectId, workId })}
           />
@@ -498,7 +498,7 @@ export default function App() {
 
         {view.name === "report" && (
           <TemplateReport
-            templateId={view.tid} templateLabel={view.label}
+            templateId={view.tid} templateLabel={view.label} admin={admin}
             goBack={() => go(viewForMode({ type: "template", id: view.tid, label: view.label }))}
           />
         )}

@@ -17,12 +17,12 @@ function fmtNum(n) {
 
 const BAR_COLORS = ["#E8B04B", "#5FB3E0", "#7ED6A5", "#E88C8C", "#C0A0E8", "#E0C05F"];
 
-export default function TemplateReport({ templateId, templateLabel, goBack }) {
+export default function TemplateReport({ templateId, templateLabel, goBack, admin = false }) {
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
   const [mode, setMode] = useState("overview"); // "overview" | "custom"
   const [selected, setSelected] = useState(new Set());
-  const [show, setShow] = useState({
+  const [showRaw, setShow] = useState({
     statViews: true, statLikes: true, statComments: true, statTypes: true,
     chartViews: true, chartLikes: true, chartComments: true, chartTypes: true,
   });
@@ -37,7 +37,15 @@ export default function TemplateReport({ templateId, templateLabel, goBack }) {
       .catch(() => setError("گزارش بارگذاری نشد."));
   }, [templateId]);
 
-  const activities = report?.activities || [];
+  // hidden stats: people who can't see them get the "visible" sums (hidden works/activities
+  // left out), and nothing at all about views/likes/comments when the whole template hides them
+  const statsOff = !admin && !!report?.template?.statsHidden;
+  const show = statsOff
+    ? { ...showRaw, statViews: false, statLikes: false, statComments: false, chartViews: false, chartLikes: false, chartComments: false }
+    : showRaw;
+  const activities = useMemo(() => (report?.activities || []).map((a) =>
+    admin || !a.visible ? a : { ...a, views: a.visible.views, likes: a.visible.likes, comments: a.visible.comments }
+  ), [report, admin]);
   const types = report?.types || [];
 
   const activeActivities = useMemo(() => {
@@ -140,9 +148,9 @@ export default function TemplateReport({ templateId, templateLabel, goBack }) {
               <span className="tp-subhead">آمارهای نمایش‌داده‌شده</span>
             </div>
             <div className="rp-toggle-row">
-              <label className={show.statViews ? "on" : ""}><input type="checkbox" checked={show.statViews} onChange={() => toggle("statViews")} /> بازدید</label>
-              <label className={show.statLikes ? "on" : ""}><input type="checkbox" checked={show.statLikes} onChange={() => toggle("statLikes")} /> لایک</label>
-              <label className={show.statComments ? "on" : ""}><input type="checkbox" checked={show.statComments} onChange={() => toggle("statComments")} /> کامنت</label>
+              {!statsOff && <label className={show.statViews ? "on" : ""}><input type="checkbox" checked={show.statViews} onChange={() => toggle("statViews")} /> بازدید</label>}
+              {!statsOff && <label className={show.statLikes ? "on" : ""}><input type="checkbox" checked={show.statLikes} onChange={() => toggle("statLikes")} /> لایک</label>}
+              {!statsOff && <label className={show.statComments ? "on" : ""}><input type="checkbox" checked={show.statComments} onChange={() => toggle("statComments")} /> کامنت</label>}
               <label className={show.statTypes ? "on" : ""}><input type="checkbox" checked={show.statTypes} onChange={() => toggle("statTypes")} /> انواع اثر</label>
             </div>
 
@@ -150,9 +158,9 @@ export default function TemplateReport({ templateId, templateLabel, goBack }) {
               <span className="tp-subhead">نمودارهای نمایش‌داده‌شده</span>
             </div>
             <div className="rp-toggle-row">
-              <label className={show.chartViews ? "on" : ""}><input type="checkbox" checked={show.chartViews} onChange={() => toggle("chartViews")} /> نمودار بازدید</label>
-              <label className={show.chartLikes ? "on" : ""}><input type="checkbox" checked={show.chartLikes} onChange={() => toggle("chartLikes")} /> نمودار لایک</label>
-              <label className={show.chartComments ? "on" : ""}><input type="checkbox" checked={show.chartComments} onChange={() => toggle("chartComments")} /> نمودار کامنت</label>
+              {!statsOff && <label className={show.chartViews ? "on" : ""}><input type="checkbox" checked={show.chartViews} onChange={() => toggle("chartViews")} /> نمودار بازدید</label>}
+              {!statsOff && <label className={show.chartLikes ? "on" : ""}><input type="checkbox" checked={show.chartLikes} onChange={() => toggle("chartLikes")} /> نمودار لایک</label>}
+              {!statsOff && <label className={show.chartComments ? "on" : ""}><input type="checkbox" checked={show.chartComments} onChange={() => toggle("chartComments")} /> نمودار کامنت</label>}
               <label className={show.chartTypes ? "on" : ""}><input type="checkbox" checked={show.chartTypes} onChange={() => toggle("chartTypes")} /> نمودار انواع اثر</label>
             </div>
           </div>

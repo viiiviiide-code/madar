@@ -83,7 +83,7 @@ app.get("/api/public/works/:token", (req, res) => {
     id: full.id, title: full.title, type: full.type, descr: full.descr,
     axis: full.axis, campaign: full.campaign, event_date: full.event_date,
     keywords: full.keywords,
-    platformViews: full.platformViews.map((pv) => ({
+    platformViews: full.statsHiddenBy ? [] : full.platformViews.map((pv) => ({
       platform_id: pv.platform_id, label: pv.label, logo_url: pv.logo_url,
       views: pv.views, likes: pv.likes, comments: pv.comments,
     })),
@@ -400,6 +400,19 @@ const mediaOf = (workId) =>
   db.prepare("SELECT id, url, kind, sort_order FROM work_media WHERE work_id=? ORDER BY sort_order, id")
     .all(workId);
 
+/* where a work's stats are hidden from (in priority order): its template, its activity,
+   or the work itself. null = visible. Admins in management mode still see them (client side). */
+const statsFlagsStmt = db.prepare(
+  `SELECT p.hide_stats AS p_hide, t.hide_stats AS t_hide
+   FROM projects p LEFT JOIN templates t ON t.id = p.template_id WHERE p.id = ?`);
+function statsHiddenBy(projectId, workHide) {
+  const f = projectId != null ? statsFlagsStmt.get(projectId) : null;
+  if (f && f.t_hide) return "template";
+  if (f && f.p_hide) return "project";
+  if (workHide) return "work";
+  return null;
+}
+
 function hydrateWork(w) {
   if (!w) return w;
   const copiedFrom = w.copied_from_work_id
@@ -408,6 +421,7 @@ function hydrateWork(w) {
   return {
     ...w,
     templateLocked: isTemplateLockedForProject(w.project_id),
+    statsHiddenBy: statsHiddenBy(w.project_id, w.hide_stats),
     copiedFrom: copiedFrom ? { id: copiedFrom.id, title: copiedFrom.title } : null,
     keywords: keywordsOf(w.id),
     platformViews: platformViewsOf(w.id),
@@ -447,7 +461,7 @@ function hydrateProject(p, { withWorks = true } = {}) {
   const works = withWorks
     ? db.prepare("SELECT * FROM works WHERE project_id=? ORDER BY datetime(created_at) DESC").all(p.id).map(hydrateWork)
     : [];
-  return { ...p, templateLocked: !!(tpl && tpl.locked), stats, works };
+  return { ...p, templateLocked: !!(tpl && tpl.locked), statsHiddenBy: statsHiddenBy(p.id, 0), stats, works };
 }
 
 /* ---------- settings ---------- */
@@ -568,8 +582,8 @@ app.put("/api/templates/:id", requireAdmin, (req, res) => {
     return res.status(403).json({ error: "این تمپلیت قفل شده — فقط مالک آرشیو می‌تواند ویرایشش کند." });
   }
   const b = { ...cur, ...req.body };
-  db.prepare("UPDATE templates SET label=?, from_date=?, to_date=?, sort_order=?, theme=?, font=? WHERE id=?")
-    .run(b.label, b.from_date, b.to_date, b.sort_order, b.theme || "orbit", b.font || "Vazirmatn", req.params.id);
+  db.prepare("UPDATE templates SET label=?, from_date=?, to_date=?, sort_order=?, theme=?, font=?, hide_stats=? WHERE id=?")
+    .run(b.label, b.from_date, b.to_date, b.sort_order, b.theme || "orbit", b.font || "Vazirmatn", b.hide_stats ? 1 : 0, req.params.id);
   res.json(db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id));
 });
 // custom header text for a template (shown in the top bar while inside it).
@@ -680,8 +694,8 @@ app.put("/api/projects/:id", requireAdmin, (req, res) => {
   if (!requireProjectUnlocked(req, res, cur.id)) return;
   const b = { ...cur, ...req.body };
   db.prepare(
-    `UPDATE projects SET title=?,sub=?,start_date=?,end_date=?,teaser_url=?,node_x=?,node_y=?,node_size=?,node_font=?,node_bold=?,orbit=?,template_id=? WHERE id=?`
-  ).run(b.title, b.sub, b.start_date, b.end_date ?? null, b.teaser_url, b.node_x, b.node_y, b.node_size, b.node_font, b.node_bold, b.orbit, b.template_id ?? null, req.params.id);
+    `UPDATE projects SET title=?,sub=?,start_date=?,end_date=?,teaser_url=?,node_x=?,node_y=?,node_size=?,node_font=?,node_bold=?,orbit=?,template_id=?,hide_stats=? WHERE id=?`
+  ).run(b.title, b.sub, b.start_date, b.end_date ?? null, b.teaser_url, b.node_x, b.node_y, b.node_size, b.node_font, b.node_bold, b.orbit, b.template_id ?? null, b.hide_stats ? 1 : 0, req.params.id);
   res.json(hydrateProject(db.prepare("SELECT * FROM projects WHERE id=?").get(req.params.id)));
 });
 
@@ -860,7 +874,8 @@ app.get("/api/templates/:id/report", (req, res) => {
     return res.status(403).json({ error: "دسترسی نداری" });
   }
 
-  let projects = db.prepare("SELECT id,title FROM projects WHERE template_id=? ORDER BY start_date").all(templateId);
+  let projects = db.prepare("SELECT id,title,hide_stats FROM projects WHERE template_id=? ORDER BY start_date").all(templateId);
+  const tplHidden = !!(db.prepare("SELECT hide_stats FROM templates WHERE id=?").get(templateId) || {}).hide_stats;
   if (isRestricted(req.user)) {
     const allowed = visibleProjectIdSet(req.user);
     projects = projects.filter((p) => allowed.has(p.id));
@@ -869,28 +884,32 @@ app.get("/api/templates/:id/report", (req, res) => {
   const allTypes = db.prepare("SELECT key,label FROM work_types ORDER BY id").all();
 
   const activities = projects.map((p) => {
-    const works = db.prepare("SELECT id,type FROM works WHERE project_id=?").all(p.id);
+    const works = db.prepare("SELECT id,type,hide_stats FROM works WHERE project_id=?").all(p.id);
     let views = 0, likes = 0, comments = 0;
+    // "visible" = what people who can't see hidden stats get (skips hidden works / activity)
+    const statsHidden = tplHidden ? "template" : p.hide_stats ? "project" : null;
+    const visible = { views: 0, likes: 0, comments: 0 };
     const typeCounts = {};
     allTypes.forEach((t) => (typeCounts[t.key] = 0));
     works.forEach((w) => {
-      views += totalViews(w.id);
-      likes += totalLikes(w.id);
-      comments += totalComments(w.id);
+      const wv = totalViews(w.id), wl = totalLikes(w.id), wc = totalComments(w.id);
+      views += wv; likes += wl; comments += wc;
+      if (!statsHidden && !w.hide_stats) { visible.views += wv; visible.likes += wl; visible.comments += wc; }
       String(w.type || "").split(",").filter(Boolean).forEach((k) => {
         typeCounts[k] = (typeCounts[k] || 0) + 1;
       });
     });
-    return { id: p.id, title: p.title, workCount: works.length, views, likes, comments, typeCounts };
+    return { id: p.id, title: p.title, workCount: works.length, views, likes, comments, statsHidden, visible, typeCounts };
   });
 
   const totals = activities.reduce((acc, a) => {
     acc.views += a.views; acc.likes += a.likes; acc.comments += a.comments; acc.workCount += a.workCount;
+    acc.visible.views += a.visible.views; acc.visible.likes += a.visible.likes; acc.visible.comments += a.visible.comments;
     Object.entries(a.typeCounts).forEach(([k, v]) => { acc.typeCounts[k] = (acc.typeCounts[k] || 0) + v; });
     return acc;
-  }, { views: 0, likes: 0, comments: 0, workCount: 0, typeCounts: {} });
+  }, { views: 0, likes: 0, comments: 0, workCount: 0, typeCounts: {}, visible: { views: 0, likes: 0, comments: 0 } });
 
-  res.json({ template, types: allTypes, activities, totals });
+  res.json({ template: { ...template, statsHidden: tplHidden }, types: allTypes, activities, totals });
 });
 
 app.get("/api/works/:id", (req, res) => {
@@ -992,8 +1011,8 @@ app.put("/api/works/:id", requireAdmin, (req, res) => {
       url = firstDisplayableMediaUrl(b.media) || b.url || null;
     }
     db.prepare(
-      `UPDATE works SET type=?,title=?,descr=?,axis=?,campaign=?,event_date=?,url=?,featured=? WHERE id=?`
-    ).run(b.type, b.title, b.descr, b.axis, b.campaign, b.event_date, url, b.featured ? 1 : 0, req.params.id);
+      `UPDATE works SET type=?,title=?,descr=?,axis=?,campaign=?,event_date=?,url=?,featured=?,hide_stats=? WHERE id=?`
+    ).run(b.type, b.title, b.descr, b.axis, b.campaign, b.event_date, url, b.featured ? 1 : 0, b.hide_stats ? 1 : 0, req.params.id);
     if ("keywords" in req.body) saveKeywords(req.params.id, b.keywords);
     if ("platformViews" in req.body) savePlatformViews(req.params.id, b.platformViews);
     if ("tv" in req.body) saveTvBroadcasts(req.params.id, b.tv);

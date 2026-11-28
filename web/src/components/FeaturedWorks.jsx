@@ -10,7 +10,7 @@ function fmtNum(n) {
   return toFa(v.toLocaleString("en-US"));
 }
 
-export default function FeaturedWorks({ templateId, templateLabel, goBack, openWork }) {
+export default function FeaturedWorks({ templateId, templateLabel, goBack, openWork, admin = false }) {
   const [works, setWorks] = useState(null);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export default function FeaturedWorks({ templateId, templateLabel, goBack, openW
                 <div className="work-meta">
                   <div className="work-top">
                     <span className="chip"><Star size={11} fill="currentColor" /> شاخص</span>
-                    <span className="views"><Eye size={13} /> {fmtNum(w.totalViews)}</span>
+                    {(!w.statsHiddenBy || admin) && <span className="views"><Eye size={13} /> {fmtNum(w.totalViews)}</span>}
                   </div>
                   <h3>{w.title}</h3>
                   <p className="muted-sm">{w.axis}{w.axis && w.campaign ? " · " : ""}{w.campaign}</p>

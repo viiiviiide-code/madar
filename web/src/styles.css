@@ -2913,3 +2913,16 @@ select{cursor:pointer}
   .brand-input{width:calc(100vw - 200px)}
   .brand-title{font-size:16px}
 }
+
+/* ---- مخفی کردن آمار (اثر / فعالیت / تمپلیت) ---- */
+.check-row{display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:8px 2px;font-size:13.5px;color:var(--ink)}
+.check-row input{width:17px;height:17px;margin-top:3px;flex-shrink:0;accent-color:var(--gold);cursor:pointer}
+.check-row span{display:flex;flex-direction:column;gap:2px;line-height:1.6}
+.check-row small{color:var(--muted);font-size:12px}
+.stats-toggle.on{color:var(--coral);border-color:var(--coral)}
+.stats-toggle.on:hover{background:rgba(240,112,95,.1)}
+.stats-hidden-note{
+  display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-bottom:8px;
+  padding:4px 10px;border-radius:20px;font-size:12px;
+  color:var(--coral);background:rgba(240,112,95,.1);border:1px solid rgba(240,112,95,.3);
+}
