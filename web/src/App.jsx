@@ -114,7 +114,6 @@ export default function App() {
   const [homeTool, setHomeTool] = useState(null);        // null|'define'|'template'|'settings'
   const [actOpen, setActOpen] = useState(true);          // "untemplated" activities list collapsed/expanded
   const [expandedTpl, setExpandedTpl] = useState({});    // per-template nested-activities expand state
-  const popping = useRef(false);
   const [scrolled, setScrolled] = useState(false);   // هدر روی هیرو شفاف است و با اسکرول جامد می‌شود
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
@@ -156,7 +155,6 @@ export default function App() {
 
   useEffect(() => {
     const onPop = (e) => {
-      popping.current = true;
       const next = e.state || viewFromLocation();
       setView(next);
       if (next.name === "home") setMode(modeFromView(next));
@@ -179,7 +177,6 @@ export default function App() {
 
   const go = (next) => {
     setView(next);
-    if (popping.current) { popping.current = false; return; }
     window.history.pushState(next, "", locationFromView(next));
   };
 

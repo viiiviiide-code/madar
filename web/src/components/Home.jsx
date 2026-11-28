@@ -65,15 +65,29 @@ export default function Home({
   const projectsRef = useRef(projects);
   useEffect(() => { projectsRef.current = projects; }, [projects]);
 
+  // which template / range the list currently on screen belongs to. switching templates
+  // must never show the previous one's activities: a slower, older response is dropped
+  // (only the latest request may write), and until the new list arrives nothing stale shows.
+  const dataKey = `${scopeKey}|${fromISO}|${toISO}`;
+  const [loadedKey, setLoadedKey] = useState(null);
+  const reqSeq = useRef(0);
   const load = useCallback(() => {
+    const my = ++reqSeq.current;
+    const key = dataKey;
     const p = isTemplate
       ? api.projects({ templateId: mode.id })
       : isNone
         ? api.projects({})
         : api.projects({ from: fromISO, to: toISO });
-    return p.then((x) => setProjects(Array.isArray(x) ? x : [])).catch(() => setProjects([]));
-  }, [isTemplate, isNone, mode?.id, fromISO, toISO]);
+    const apply = (list) => {
+      if (my !== reqSeq.current) return;          // a newer request was made meanwhile
+      setProjects(list);
+      setLoadedKey(key);
+    };
+    return p.then((x) => apply(Array.isArray(x) ? x : [])).catch(() => apply([]));
+  }, [isTemplate, isNone, mode?.id, fromISO, toISO, dataKey]);
   useEffect(() => { load(); }, [load]);
+  const listReady = loadedKey === dataKey;
 
   useEffect(() => { if (!admin) { setEditId(null); setHomeTool(null); } }, [admin]);
 
@@ -303,11 +317,15 @@ export default function Home({
 
       {/* صحنهٔ اصلی: سه نمای VOD/ارائه به‌جای نقشهٔ مداری */}
       <div className="hs-wrap">
-        <HomeStage
-          view={view} items={projects.filter(Boolean)} autoplay={autoplay}
-          onOpen={openProject} onOpenWork={openWork}
-          canEdit={canManageProject} onEdit={(id) => setEditId(id)}
-        />
+        {listReady ? (
+          <HomeStage
+            view={view} items={projects.filter(Boolean)} autoplay={autoplay}
+            onOpen={openProject} onOpenWork={openWork}
+            canEdit={canManageProject} onEdit={(id) => setEditId(id)}
+          />
+        ) : (
+          <div className="hs-loading" aria-busy="true" aria-label="در حال بارگذاری فعالیت‌ها" />
+        )}
       </div>
     </main>
   );
