@@ -572,6 +572,19 @@ app.put("/api/templates/:id", requireAdmin, (req, res) => {
     .run(b.label, b.from_date, b.to_date, b.sort_order, b.theme || "orbit", b.font || "Vazirmatn", req.params.id);
   res.json(db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id));
 });
+// custom header text for a template (shown in the top bar while inside it).
+// empty / missing = back to the template's own label.
+app.put("/api/templates/:id/header-title", requireAdmin, (req, res) => {
+  const cur = db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id);
+  if (!cur) return res.status(404).json({ error: "not found" });
+  if (cur.locked && !isOwnerReq(req)) {
+    return res.status(403).json({ error: "این تمپلیت قفل شده — فقط مالک آرشیو می‌تواند ویرایشش کند." });
+  }
+  const raw = req.body && req.body.header_title;
+  const v = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, 500) : "";
+  db.prepare("UPDATE templates SET header_title=? WHERE id=?").run(v || null, req.params.id);
+  res.json({ id: Number(req.params.id), header_title: v || null });
+});
 // lock/unlock — a switch only the archive owner can flip. everyone else keeps
 // full read access and can still duplicate works out of a locked template; they
 // just can't add/edit/delete anything inside it (enforced at each route above).

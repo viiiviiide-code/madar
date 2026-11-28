@@ -88,6 +88,7 @@ export const api = {
   templates: () => get("/api/templates"),
   addTemplate: (t) => send("POST")("/api/templates", t),
   updateTemplate: (id, t) => send("PUT")("/api/templates/" + id, t),
+  setTemplateHeaderTitle: (id, header_title) => send("PUT")(`/api/templates/${id}/header-title`, { header_title }),
   toggleTemplateLock: (id, locked) => send("PUT")(`/api/templates/${id}/lock`, { locked }),
   delTemplate: (id) => del("/api/templates/" + id),
   featuredWorks: (templateId) => get("/api/templates/" + templateId + "/featured-works"),

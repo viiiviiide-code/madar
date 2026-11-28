@@ -17,6 +17,7 @@ import PublicWorkPage from "./components/PublicWorkPage.jsx";
 import { confirmDialog } from "./components/Dialog.jsx";
 import { AppSkeleton } from "./components/States.jsx";
 import UploadQueue from "./components/UploadQueue.jsx";
+import HeaderTitle from "./components/HeaderTitle.jsx";
 
 // URL <-> view mapping, so refreshing the page (or sharing a link) keeps
 // the user on the same screen instead of always bouncing to "home".
@@ -164,6 +165,18 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // header height → CSS var, so the hero below the transparent header moves
+  // down when a long (wrapped) header title makes the bar taller
+  const topbarRef = useRef(null);
+  useEffect(() => {
+    const el = topbarRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() =>
+      document.documentElement.style.setProperty("--topbar-h", el.offsetHeight + "px"));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [user, settings]);
+
   const go = (next) => {
     setView(next);
     if (popping.current) { popping.current = false; return; }
@@ -217,6 +230,18 @@ export default function App() {
   if (!settings) return <AppSkeleton />;
   const theme = settings.theme === "light" ? "light" : "dark";
 
+  // header title: the current template's custom header text, else its name
+  const curTpl = mode.type === "template"
+    ? templates.find((t) => String(t.id) === String(mode.id)) || null
+    : null;
+  const tplName = curTpl?.label || (mode.type === "template" ? mode.label : "") || "";
+  const headerTitle = curTpl?.header_title || tplName;
+  const canEditHeader = !!(admin && curTpl && !(curTpl.locked && !isOwner));
+  const saveHeaderTitle = async (text) => {
+    const r = await api.setTemplateHeaderTitle(curTpl.id, text);
+    setTemplates((list) => list.map((t) => (t.id === curTpl.id ? { ...t, header_title: r.header_title } : t)));
+  };
+
   return (
     <div className="app">
       <a className="skip-link" href="#main-content" onClick={(e) => {
@@ -224,13 +249,14 @@ export default function App() {
         const el = document.getElementById("main-content");
         el?.focus(); el?.scrollIntoView();
       }}>پرش به محتوای اصلی</a>
-      <header className={`topbar ${scrolled ? "scrolled" : ""}`}>
+      <header ref={topbarRef} className={`topbar ${scrolled ? "scrolled" : ""}`}>
         <div className="topbar-right">
           <button className="icon-btn" onClick={() => setSidebar(true)} title="منو"><Menu size={18} /></button>
-          <button className="brand" onClick={() => go(viewForMode(mode))}>
-            <span className="brand-mark" />
-            <span><b>تلاش</b><em>آرشیو فعالیت‌ها و آثار مجموعه</em></span>
-          </button>
+          <HeaderTitle
+            title={headerTitle} defaultTitle={tplName} custom={!!curTpl?.header_title}
+            canEdit={canEditHeader} onSave={saveHeaderTitle}
+            onClick={() => go(viewForMode(mode))}
+          />
         </div>
         <div id="topbar-slot" className="topbar-slot" />
         <div className="topbar-left">
@@ -245,7 +271,7 @@ export default function App() {
       {sidebar && <div className="sidebar-backdrop" onClick={() => setSidebar(false)} />}
       <aside className={`sidebar ${sidebar ? "open" : ""}`}>
         <div className="sidebar-head">
-          <h3>تلاش</h3>
+          <h3>{headerTitle || "منو"}</h3>
           <button className="icon-btn" onClick={() => setSidebar(false)}><X size={18} /></button>
         </div>
 

@@ -158,6 +158,7 @@ addCol("templates", "theme", "TEXT DEFAULT 'orbit'");
 addCol("templates", "font", "TEXT DEFAULT 'Vazirmatn'");
 addCol("works", "share_token", "TEXT"); // set on demand: enables the no-login public work page
 addCol("templates", "locked", "INTEGER DEFAULT 0"); // archive-lock: blocks edit/delete for anyone but an owner
+addCol("templates", "header_title", "TEXT"); // optional custom text for the top header; NULL = show the template label
 addCol("users", "owner", "INTEGER DEFAULT 0"); // "archive owner" — the only account that can touch a locked template
 addCol("works", "copied_from_work_id", "INTEGER"); // set when a work was created via "copy to another activity" —
 // lets engagement numbers entered on the copy also roll up onto the original archive work

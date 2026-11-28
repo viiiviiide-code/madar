@@ -2565,7 +2565,7 @@ select{cursor:pointer}
 
 /* ---- حالت هیرو: هدر شفاف و ثابت روی تیزر؛ با اسکرول جامد می‌شود ---- */
 :root{--hero-top:16px}
-[data-hero]{--hero-top:96px}
+[data-hero]{--hero-top:max(96px,calc(var(--topbar-h,62px) + 34px))}
 [data-hero] .topbar{
   position:fixed;top:0;right:0;left:0;background:transparent;border-bottom-color:transparent;
   backdrop-filter:none;-webkit-backdrop-filter:none;
@@ -2601,7 +2601,7 @@ select{cursor:pointer}
   .topbar-slot{order:3;flex:1 1 100%}
   .hdr-search{flex:1 1 180px}
   .hdr-lbl{display:none}
-  [data-hero]{--hero-top:150px}
+  [data-hero]{--hero-top:max(150px,calc(var(--topbar-h,116px) + 34px))}
 }
 @media(max-width:560px){
   .hdr-title{font-size:18px}
@@ -2871,3 +2871,45 @@ select{cursor:pointer}
 }
 .no-save-zone img.no-save{pointer-events:none}
 .no-save-zone .gs-thumb img.no-save{pointer-events:none}
+
+/* ---- عنوان هدر (نام تمپلیت یا متن دلخواه؛ قابل ویرایش برای مدیر) ---- */
+.topbar-right{min-width:0}
+.brand-wrap{display:flex;align-items:center;gap:6px;min-width:0;max-width:min(48vw,620px)}
+.brand-wrap .brand{min-width:0}
+.brand-title{
+  font-family:var(--font-display);font-weight:400;font-size:22px;line-height:1.35;
+  white-space:normal;overflow-wrap:anywhere;text-align:right;
+}
+.brand-pencil{
+  flex-shrink:0;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  color:var(--muted);border:1px solid transparent;opacity:.55;
+  transition:opacity var(--dur),color var(--dur),border-color var(--dur),background var(--dur);
+}
+.brand-wrap:hover .brand-pencil,.brand-pencil:focus-visible{opacity:1}
+.brand-pencil:hover{color:var(--gold);border-color:var(--gold);background:var(--gold-soft)}
+[data-hero] .topbar:not(.scrolled) .brand-pencil{color:rgba(255,255,255,.85)}
+
+.brand-editing{align-items:flex-start;min-width:0;max-width:min(52vw,660px);flex:1 1 auto}
+.brand-edit{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.brand-input{
+  width:min(46vw,600px);max-width:100%;resize:none;overflow:hidden;
+  font-family:var(--font-display);font-size:22px;line-height:1.35;color:var(--ink);
+  background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:4px 10px;
+  box-shadow:0 0 0 3px var(--gold-soft);outline:none;
+}
+.brand-edit-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.brand-act{
+  height:28px;min-width:28px;padding:0 7px;border-radius:8px;border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  background:var(--panel);color:var(--muted);font-size:12px;cursor:pointer;
+}
+.brand-act:hover{color:var(--gold);border-color:var(--gold)}
+.brand-act.ok{background:var(--gold);border-color:var(--gold);color:#15110a}
+.brand-act:disabled{opacity:.5;cursor:default}
+.brand-err{font-size:12px;color:var(--coral)}
+
+@media(max-width:900px){
+  .brand-wrap,.brand-editing{max-width:calc(100vw - 150px)}
+  .brand-input{width:calc(100vw - 200px)}
+  .brand-title{font-size:16px}
+}
