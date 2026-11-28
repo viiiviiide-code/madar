@@ -146,6 +146,8 @@ export default function Home({
   // جایگاه کنترل‌ها در هدر (App آن را می‌سازد)
   const [slot, setSlot] = useState(null);
   useEffect(() => { setSlot(document.getElementById("topbar-slot")); }, []);
+  const [leftSlot, setLeftSlot] = useState(null);
+  useEffect(() => { setLeftSlot(document.getElementById("topbar-left-slot")); }, []);
 
   // نمای سینما: تیزر از بالای صفحه و زیر هدر شفاف شروع می‌شود. وقتی پنل مدیر باز است، هدر معمولی می‌شود
   const heroMode = view === "cinema" && !homeTool && !editing && projects.length > 0;
@@ -168,12 +170,9 @@ export default function Home({
       {/* کنترل‌های صفحهٔ اول داخل هدر می‌نشینند: عنوان تمپلیت/بازه، جستجو و انتخاب نما */}
       {slot && createPortal(
         <div className="hdr-controls">
-          {isTemplate && (
+          {/* the template's name is already the header title (top right) — no second copy here */}
+          {isTemplate && admin && (
             <div className="hdr-group hdr-tpl">
-              <span className="hdr-title">{activeTemplate?.label || "تمپلیت"}</span>
-              <button className="hdr-btn" onClick={() => openReport?.(activeTemplate?.id, activeTemplate?.label)}>
-                <BarChart3 size={14} /> گزارش
-              </button>
               {admin && (
                 <>
                   {!(activeTemplate?.locked && !isOwner) && listReady && projects.length > 1 && (
@@ -253,6 +252,15 @@ export default function Home({
           onClose={() => setReorderOpen(false)}
           onSaved={async () => { setReorderOpen(false); await load(); onProjectsChanged?.(); flash("ترتیب فعالیت‌ها ذخیره شد ✓"); }}
         />
+      )}
+
+      {/* template report: a small icon at the far (left) end of the header, out of the way */}
+      {leftSlot && isTemplate && createPortal(
+        <button className="icon-btn" title="گزارش تمپلیت" aria-label="گزارش تمپلیت"
+          onClick={() => openReport?.(activeTemplate?.id, activeTemplate?.label)}>
+          <BarChart3 size={17} />
+        </button>,
+        leftSlot
       )}
 
       {/* admin tool panels (opened from sidebar) */}

@@ -257,6 +257,8 @@ export default function App() {
         </div>
         <div id="topbar-slot" className="topbar-slot" />
         <div className="topbar-left">
+          {/* pages can drop small, low-key tools here (e.g. the template report button) */}
+          <div id="topbar-left-slot" className="topbar-left-slot" />
           <button className="icon-btn" onClick={() => updateSetting({ theme: theme === "light" ? "dark" : "light" })}
             title={theme === "light" ? "حالت شب" : "حالت روز"}>
             {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}

@@ -3040,3 +3040,7 @@ select{cursor:pointer}
 .ro-arrows button:hover:not(:disabled){color:var(--gold);border-color:var(--gold)}
 .ro-arrows button:disabled{opacity:.35;cursor:default}
 .ro-err{color:var(--coral);font-size:13px}
+
+/* ---- ابزارهای کم‌اهمیت سمت چپ هدر (مثل گزارش تمپلیت) ---- */
+.topbar-left-slot{display:flex;align-items:center;gap:8px}
+.topbar-left-slot:empty{display:none}
