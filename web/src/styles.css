@@ -2935,3 +2935,75 @@ select{cursor:pointer}
 }
 @keyframes hsShimmer{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.hs-loading{animation:none}}
+
+/* ---- آپلود گروهی (چند فایل، هر فایل یک اثر) ---- */
+.row-head-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row-head-actions .btn.on{color:var(--gold);border-color:var(--gold);background:var(--gold-soft)}
+.row-head-actions .count-badge{margin-inline-start:4px}
+.batch{
+  border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);
+  padding:16px;margin:0 0 20px;display:flex;flex-direction:column;gap:14px;
+}
+.batch-head{display:flex;align-items:center;justify-content:space-between}
+.batch-head h3{display:flex;align-items:center;gap:8px;font-size:16px}
+.batch-drop{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
+  padding:22px 16px;border:2px dashed var(--line);border-radius:var(--r-md);color:var(--muted);cursor:pointer;
+  transition:border-color var(--dur),background var(--dur),color var(--dur);
+}
+.batch-drop:hover,.batch-drop.over,.batch-drop:focus-visible{border-color:var(--gold);background:var(--gold-soft);color:var(--gold);outline:none}
+.batch-drop b{color:var(--ink);font-size:14px}
+.batch-shared{border:1px solid var(--line-soft);border-radius:var(--r-md);background:var(--bg2)}
+.batch-shared summary{cursor:pointer;padding:10px 12px;font-size:13px;color:var(--muted)}
+.batch-shared[open] summary{color:var(--gold)}
+.batch-shared-body{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
+.batch-list{display:flex;flex-direction:column;gap:12px}
+.batch-card{
+  display:grid;grid-template-columns:210px 1fr;gap:14px;padding:12px;
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg2);
+}
+.batch-card.s-ready{border-color:color-mix(in srgb,var(--green) 45%,var(--line))}
+.batch-card.s-error,.batch-card.s-lost{border-color:color-mix(in srgb,var(--coral) 55%,var(--line))}
+.batch-media{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+.batch-thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--panel2);display:block}
+.batch-thumb.ph{display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.batch-num{
+  position:absolute;top:6px;inset-inline-start:6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
+  background:rgba(8,10,15,.7);color:#fff;
+}
+.batch-st{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.batch-st .ok{color:var(--green);display:flex;align-items:center;gap:4px}
+.batch-st .err{color:var(--coral);display:flex;align-items:flex-start;gap:4px;line-height:1.5}
+.batch-fname{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.batch-fields{display:flex;flex-direction:column;gap:9px;min-width:0}
+.batch-fields input,.batch-fields textarea,.batch-shared-body input{min-width:0}
+.batch-fields textarea{min-height:56px;resize:vertical}
+.batch-title{font-weight:700}
+.batch-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.batch-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  position:sticky;bottom:12px;padding:10px 12px;border-radius:var(--r-md);
+  background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.batch-msg{font-size:13px;color:var(--gold);text-align:center}
+.drop-overlay{
+  position:fixed;inset:0;z-index:var(--z-modal);pointer-events:none;
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  background:rgba(8,10,15,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+}
+.drop-overlay>div{
+  width:min(560px,100%);padding:36px 24px;border:2px dashed var(--gold);border-radius:var(--r-lg);
+  background:var(--panel);color:var(--gold);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;
+}
+.drop-overlay b{color:var(--ink);font-size:17px}
+.drop-overlay span{color:var(--muted);font-size:13px}
+@media(max-width:760px){
+  .batch-card{grid-template-columns:1fr}
+}
+.batch input:not([type=checkbox]):not([type=file]):not(.kw input),.batch select,.batch textarea{
+  flex:1;background:var(--panel);border:1px solid var(--line);
+  border-radius:9px;padding:9px 12px;color:var(--ink);outline:none;font-size:14px;
+}
+.batch input:not([type=checkbox]):not([type=file]):focus,.batch textarea:focus{border-color:var(--gold)}
+.batch .batch-title{font-weight:700;font-size:15px}

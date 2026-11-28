@@ -15,6 +15,7 @@ import { formatJalali, toFa, faToEn, jalaliToISO, isValidISO } from "../jalali";
 import KeywordInput from "./KeywordInput.jsx";
 import CopyWorkModal from "./CopyWorkModal.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, cancelTarget } from "../uploads";
+import BatchUpload, { batchCount } from "./BatchUpload.jsx";
 
 /* remembers the works-list view (filters + grid/list mode) and which work was last
    opened, per activity, so coming back from a work's page restores exactly where the
@@ -70,6 +71,35 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const [seeAllView, setSeeAllView] = useState({ key: savedView?.seeAll || null, sort: savedView?.seeAllSort || "new", q: savedView?.seeAllQ || "" });
   const restoreWorkId = useRef(sessionStorage.getItem(`madar_lastwork_${projectId}`)).current;
   const [addOpen, setAddOpen] = useState(false);
+  // batch upload: drop several files anywhere on the activity page (managers only)
+  const [batchOpen, setBatchOpen] = useState(() => batchCount(projectId) > 0);
+  const [dropFiles, setDropFiles] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
+  const canDrop = !!(admin && project && !(project.templateLocked && !isOwner));
+  useEffect(() => {
+    if (!canDrop) return;
+    let depth = 0;
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
+    const onEnter = (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; setDragActive(true); };
+    const onOver = (e) => { if (hasFiles(e)) e.preventDefault(); };   // otherwise the browser opens the file
+    const onLeave = (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDragActive(false); };
+    const onDropWin = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); depth = 0; setDragActive(false);
+      const files = Array.from(e.dataTransfer.files || []);
+      if (files.length) { setDropFiles(files); setBatchOpen(true); }
+    };
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDropWin);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDropWin);
+    };
+  }, [canDrop]);
   const [refresh, setRefresh] = useState(0);
   const [statLabels, setStatLabels] = useState([]);
   const [openStat, setOpenStat] = useState(null);
@@ -480,10 +510,33 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           <div className="row-head">
             <h2>آثار منتخب <span className="count-badge">{toFa(works.length)}</span></h2>
             {admin && (
-              <button className="btn ghost sm" onClick={() => setAddOpen((v) => !v)}>
-                <Plus size={14} /> افزودن اثر
-              </button>
+              <div className="row-head-actions">
+                {canDrop && (
+                  <button className={`btn ghost sm ${batchOpen ? "on" : ""}`} onClick={() => setBatchOpen((v) => !v)}
+                    title="چند فایل را یکجا آپلود کنید (یا فایل‌ها را روی صفحه بکشید و رها کنید)">
+                    <Upload size={14} /> آپلود گروهی
+                    {!batchOpen && batchCount(project.id) > 0 && <span className="count-badge">{toFa(batchCount(project.id))}</span>}
+                  </button>
+                )}
+                <button className="btn ghost sm" onClick={() => setAddOpen((v) => !v)}>
+                  <Plus size={14} /> افزودن اثر
+                </button>
+              </div>
             )}
+          </div>
+        )}
+
+        {batchOpen && canDrop && (
+          <BatchUpload
+            projectId={project.id} types={types}
+            incoming={dropFiles} onIncomingTaken={() => setDropFiles(null)}
+            onAdded={() => setRefresh((x) => x + 1)}
+            onClose={() => setBatchOpen(false)}
+          />
+        )}
+        {dragActive && (
+          <div className="drop-overlay" aria-hidden="true">
+            <div><Upload size={34} /><b>رها کنید تا آپلود گروهی شروع شود</b><span>هر فایل یک اثر جدا در همین فعالیت می‌شود</span></div>
           </div>
         )}
 
