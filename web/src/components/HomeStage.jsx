@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import ActTitle from "./ActTitle.jsx";
 import {
   Play, Pause, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft, Edit3, Film, Check, Clapperboard, Rows3, PanelsLeftBottom,
 } from "lucide-react";
@@ -145,7 +146,7 @@ function Cinema({ items, coverOf, onOpen, onOpenWork, canEdit, onEdit, autoplay 
               <div className="hs-spot" />
               <div className="hs-content">
                 <span className="hs-eyebrow hs-r" style={{ "--d": 0 }}>{rangeText(p)}</span>
-                <h2 className="hs-title hs-r" style={{ "--d": 1 }}>{p.title}</h2>
+                <ActTitle p={p} className="hs-title hs-r" style={{ "--d": 1 }} />
                 {p.sub && <p className="hs-sub hs-r" style={{ "--d": 2 }}>{p.sub}</p>}
                 <div className="hs-chips hs-r" style={{ "--d": 3 }}>
                   <span>{toFa(p.worksCount || 0)} اثر</span>
@@ -232,7 +233,7 @@ function LeadCard({ p, cover, onOpen }) {
       <span className="hs-lead-badge"><Film size={12} /> {p.teaser_url ? "پیش‌نمایش تیزر" : "فعالیت"}</span>
       <span className="hs-lead-shade" />
       <span className="vod-play"><Play size={22} fill="currentColor" /></span>
-      <span className="hs-lead-meta"><b>{p.title}</b><em>{rangeText(p)}</em></span>
+      <span className="hs-lead-meta"><ActTitle p={p} as="b" /><em>{rangeText(p)}</em></span>
     </div>
   );
 }
@@ -294,7 +295,7 @@ function Panels({ items, coverOf, onOpen, canEdit, onEdit }) {
             <span className="hs-panel-v">{p.title}</span>
             <div className="hs-panel-body">
               <span className="hs-eyebrow">{rangeText(p)}</span>
-              <h2 className="hs-panel-title">{p.title}</h2>
+              <ActTitle p={p} className="hs-panel-title" />
               {p.sub && <p className="hs-sub">{p.sub}</p>}
               <div className="hs-chips"><span>{toFa(p.worksCount || 0)} اثر</span>{p.teaser_url && <span><Film size={13} /> تیزر</span>}</div>
               <span className="hs-panel-go">ورود به فعالیت <ArrowLeft size={16} /></span>

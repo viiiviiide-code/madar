@@ -3044,3 +3044,30 @@ select{cursor:pointer}
 /* ---- ابزارهای کم‌اهمیت سمت چپ هدر (مثل گزارش تمپلیت) ---- */
 .topbar-left-slot{display:flex;align-items:center;gap:8px}
 .topbar-left-slot:empty{display:none}
+
+/* ---- لوگوی فعالیت (PNG بدون پس‌زمینه، به‌جای اسم) ---- */
+.act-title-logo{line-height:0}
+.act-logo{
+  display:block;max-width:min(100%,560px);height:auto;object-fit:contain;object-position:right center;
+  filter:drop-shadow(0 4px 18px rgba(0,0,0,.45));
+}
+.hs-title.act-title-logo .act-logo{max-height:clamp(70px,11vw,170px)}
+.hs-panel-title.act-title-logo .act-logo{max-height:clamp(60px,9vw,150px)}
+.hs-lead-meta .act-title-logo .act-logo{max-height:54px;max-width:85%;margin-bottom:4px}
+.studio-meta h1.act-title-logo{margin:8px 0 10px}
+.studio-meta h1.act-title-logo .act-logo{max-height:clamp(70px,10vw,160px)}
+/* checkerboard so a transparent logo is visible as transparent */
+.logo-row{align-items:flex-start}
+.logo-box{
+  width:180px;height:90px;border-radius:10px;border:1px solid var(--line);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--faint);font-size:12px;
+  background-color:var(--bg2);
+  background-image:
+    linear-gradient(45deg,rgba(128,128,128,.18) 25%,transparent 25%),linear-gradient(-45deg,rgba(128,128,128,.18) 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,rgba(128,128,128,.18) 75%),linear-gradient(-45deg,transparent 75%,rgba(128,128,128,.18) 75%);
+  background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0;
+}
+.logo-box img{max-width:92%;max-height:86%;object-fit:contain}
+.logo-actions{display:flex;flex-direction:column;gap:6px}
+.logo-hint{flex-basis:100%;color:var(--muted);font-size:12px;line-height:1.6}
+.logo-err{flex-basis:100%;color:var(--coral);font-size:12px}

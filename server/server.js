@@ -712,8 +712,8 @@ app.put("/api/projects/:id", requireAdmin, (req, res) => {
   if (!requireProjectUnlocked(req, res, cur.id)) return;
   const b = { ...cur, ...req.body };
   db.prepare(
-    `UPDATE projects SET title=?,sub=?,start_date=?,end_date=?,teaser_url=?,node_x=?,node_y=?,node_size=?,node_font=?,node_bold=?,orbit=?,template_id=?,hide_stats=? WHERE id=?`
-  ).run(b.title, b.sub, b.start_date, b.end_date ?? null, b.teaser_url, b.node_x, b.node_y, b.node_size, b.node_font, b.node_bold, b.orbit, b.template_id ?? null, b.hide_stats ? 1 : 0, req.params.id);
+    `UPDATE projects SET title=?,sub=?,start_date=?,end_date=?,teaser_url=?,node_x=?,node_y=?,node_size=?,node_font=?,node_bold=?,orbit=?,template_id=?,hide_stats=?,logo_url=? WHERE id=?`
+  ).run(b.title, b.sub, b.start_date, b.end_date ?? null, b.teaser_url, b.node_x, b.node_y, b.node_size, b.node_font, b.node_bold, b.orbit, b.template_id ?? null, b.hide_stats ? 1 : 0, b.logo_url || null, req.params.id);
   // moved to another template → its old position means nothing there; goes to the end
   if (String(b.template_id ?? "") !== String(cur.template_id ?? "")) {
     db.prepare("UPDATE projects SET sort_order=NULL WHERE id=?").run(req.params.id);

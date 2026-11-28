@@ -16,6 +16,7 @@ import KeywordInput from "./KeywordInput.jsx";
 import CopyWorkModal from "./CopyWorkModal.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, cancelTarget } from "../uploads";
 import BatchUpload, { batchCount } from "./BatchUpload.jsx";
+import ActTitle from "./ActTitle.jsx";
 
 /* remembers the works-list view (filters + grid/list mode) and which work was last
    opened, per activity, so coming back from a work's page restores exactly where the
@@ -113,6 +114,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const teaserPct = teaserSum ? teaserSum.pct : null;
   const [editActOpen, setEditActOpen] = useState(false);
   const [editAct, setEditAct] = useState(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoErr, setLogoErr] = useState("");
+  const logoRef = useRef(null);
   const videoRef   = useRef(null);
   const stageRef   = useRef(null);
   const [isFs, setIsFs] = useState(false);
@@ -259,7 +263,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
       start_date: project.start_date, end_date: project.end_date || "",
       template_id: project.template_id || "",
       hide_stats: project.hide_stats ? 1 : 0,
+      logo_url: project.logo_url || "",
     });
+    setLogoErr("");
     setEditActOpen(true);
   };
   const saveActivityEdit = async () => {
@@ -268,11 +274,30 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
       start_date: editAct.start_date, end_date: editAct.end_date || null,
       template_id: editAct.template_id || null,
       hide_stats: editAct.hide_stats ? 1 : 0,
+      logo_url: editAct.logo_url || null,
     });
     setEditActOpen(false);
     await loadProject();
     onProjectChanged?.();
   };
+  // activity logo: a transparent PNG shown instead of the title (saved with «ذخیره»)
+  const onLogo = async (e) => {
+    const file = e.target.files?.[0];
+    if (logoRef.current) logoRef.current.value = "";
+    if (!file) return;
+    if (!(file.type === "image/png" || /\.png$/i.test(file.name))) { setLogoErr("فقط فایل PNG (بدون پس‌زمینه) قبول می‌شود."); return; }
+    if (file.size > 5 * 1024 * 1024) { setLogoErr("حجم لوگو باید کمتر از ۵ مگابایت باشد."); return; }
+    setLogoErr(""); setLogoBusy(true);
+    try {
+      const { url } = await api.uploadWithProgress(file);
+      setEditAct((a) => ({ ...a, logo_url: url }));
+    } catch (err) {
+      setLogoErr(err?.message || "آپلود لوگو ناموفق بود.");
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
   const delActivity = async () => {
     if (!(await confirmDialog(`فعالیت «${project.title}» حذف شود؟`, { tone: "danger", title: "حذف فعالیت", confirmLabel: "حذف فعالیت" }))) return;
     await api.delProject(project.id);
@@ -351,6 +376,28 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </div>
+            <div className="dp-row logo-row">
+              <label className="dp-lbl">لوگو</label>
+              <div className={`logo-box ${editAct.logo_url ? "has" : ""}`}>
+                {editAct.logo_url
+                  ? <img src={editAct.logo_url} alt="لوگوی فعالیت" />
+                  : <span>بدون لوگو</span>}
+              </div>
+              <div className="logo-actions">
+                <button type="button" className="btn light sm" disabled={logoBusy} onClick={() => logoRef.current?.click()}>
+                  <Upload size={13} /> {logoBusy ? "در حال آپلود…" : editAct.logo_url ? "تعویض لوگو" : "انتخاب لوگو"}
+                </button>
+                {editAct.logo_url && (
+                  <button type="button" className="btn ghost sm danger" disabled={logoBusy}
+                    onClick={() => setEditAct({ ...editAct, logo_url: "" })}>
+                    <Trash2 size={13} /> حذف لوگو
+                  </button>
+                )}
+                <input ref={logoRef} type="file" hidden accept="image/png,.png" onChange={onLogo} />
+              </div>
+              <small className="logo-hint">PNG بدون پس‌زمینه — در بالای صفحهٔ فعالیت و کارت‌های صفحهٔ اول به‌جای اسم فعالیت نمایش داده می‌شود.</small>
+              {logoErr && <small className="logo-err">{logoErr}</small>}
+            </div>
             <label className="dp-row check-row">
               <input type="checkbox" checked={!!editAct.hide_stats}
                 onChange={(e) => setEditAct({ ...editAct, hide_stats: e.target.checked ? 1 : 0 })} />
@@ -362,7 +409,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
             </label>
             <div className="dp-actions ne-actions">
               <button className="btn ghost sm danger" onClick={delActivity}><Trash2 size={14} /> حذف فعالیت</button>
-              <button className="btn gold sm" disabled={!editAct.title.trim()} onClick={saveActivityEdit}><Save size={14} /> ذخیره</button>
+              <button className="btn gold sm" disabled={!editAct.title.trim() || logoBusy} onClick={saveActivityEdit}><Save size={14} /> ذخیره</button>
             </div>
           </div>
         </div>
@@ -409,7 +456,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
               {project.start_date ? formatJalali(project.start_date) : "بدون تاریخ"}
               {project.end_date ? ` تا ${formatJalali(project.end_date)}` : ""}
             </span>
-            <h1>{project.title}</h1>
+            <ActTitle p={project} as="h1" />
             {project.sub && <p>{project.sub}</p>}
             {vod && (
               <>
