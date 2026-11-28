@@ -224,6 +224,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   // everyone else (even other admins) can still browse it and copy works OUT,
   // but can't edit/delete the activity or its works. purely a UI mirror of the
   // same check the server enforces; the server is the real gate.
+  const shownStats = canEditStats
+    ? project.stats
+    : project.stats.filter((x) => String(x?.value ?? "").trim() !== "");
   const locked = !!project.templateLocked;
   const canManage = admin && (!locked || isOwner);
 
@@ -443,7 +446,10 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
         <input ref={teaserRef} type="file" accept="video/*" hidden onChange={onTeaser} />
       </section>
 
-      {/* ---- stats — centered ---- */}
+      {/* ---- stats — centered ----
+           people who can't edit them only see stats that have a value; with none,
+           the whole section (heading included) is left out */}
+      {(canEditStats || shownStats.length > 0) && (
       <section className="stats-section">
         <div className="row-head">
           <h2>آمار پروژه</h2>
@@ -458,7 +464,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           {statLabels.map((v) => <option key={v} value={v} />)}
         </datalist>
         <div className="stats-row centered">
-          {project.stats.map((s, i) => (
+          {shownStats.map((s, i) => (
             <div className="stat-card" key={i}>
               {canEditStats ? (
                 <>
@@ -500,9 +506,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
               )}
             </div>
           ))}
-          {project.stats.length === 0 && !admin && null}
         </div>
       </section>
+      )}
 
       {/* ---- works ---- */}
       <section className="works-section">
