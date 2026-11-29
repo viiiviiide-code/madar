@@ -20,6 +20,10 @@ import { api } from "./api";
 const MAX_AUTO_RETRY = 2;          // تلاش خودکار دوباره پس از قطع شبکه
 const RETRY_DELAY_MS = 3000;
 const MAX_BYTES = 200 * 1024 * 1024; // همان سقف multer در server.js
+// نگهبان گیر کردن: اگر ارسال این‌قدر بی‌حرکت بماند، یا بعد از ۱۰۰٪ جوابی نیاید، درخواست
+// قطع و دوباره فرستاده می‌شود تا یک فایلِ گیرکرده کل صف را نگه ندارد.
+const STALL_SENDING_MS = 60 * 1000;
+const STALL_WAITING_MS = 5 * 60 * 1000;
 
 let tasks = [];
 let seq = 0;
@@ -134,8 +138,16 @@ async function runOne(t) {
   const ctrl = new AbortController();
   controllers.set(t.id, ctrl);
   patch(t.id, { status: "uploading", pct: 0 });
+  let lastMove = Date.now(), sentAt = 0, stalled = false;
+  const watch = setInterval(() => {
+    const now = Date.now();
+    const stuck = sentAt ? now - sentAt > STALL_WAITING_MS : now - lastMove > STALL_SENDING_MS;
+    if (stuck && t.status === "uploading") { stalled = true; ctrl.abort(); }
+  }, 5000);
   try {
     const { url } = await api.uploadWithProgress(t.file, (pct) => {
+      lastMove = Date.now();
+      if (pct >= 100 && !sentAt) sentAt = lastMove;
       if (t.status === "uploading" && pct !== t.pct) patch(t.id, { pct });
     }, ctrl.signal);
     if (t.status !== "uploading") return;            // در این فاصله لغو شد
@@ -147,13 +159,14 @@ async function runOne(t) {
     patch(t.id, { status: "done", pct: 100, url, note, file: null });
   } catch (e) {
     if (t.status !== "uploading") return;            // لغوشده
-    if (e?.network && t.tries < MAX_AUTO_RETRY) {
-      patch(t.id, { status: "queued", tries: t.tries + 1, pct: 0, error: "قطع ارتباط؛ تلاش دوباره…" });
+    if ((e?.network || stalled) && t.tries < MAX_AUTO_RETRY) {
+      patch(t.id, { status: "queued", tries: t.tries + 1, pct: 0, error: stalled ? "ارسال متوقف شده بود؛ تلاش دوباره…" : "قطع ارتباط؛ تلاش دوباره…" });
       await sleep(RETRY_DELAY_MS);
       return;
     }
-    patch(t.id, { status: "error", error: e?.message || "خطا در بارگذاری" });
+    patch(t.id, { status: "error", error: stalled ? "ارسال این فایل متوقف شد؛ «تلاش دوباره» را بزنید" : (e?.message || "خطا در بارگذاری") });
   } finally {
+    clearInterval(watch);
     controllers.delete(t.id);
   }
 }

@@ -84,25 +84,40 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const canDrop = !!(admin && project && !(project.templateLocked && !isOwner));
   useEffect(() => {
     if (!canDrop) return;
-    let depth = 0;
+    // The overlay lives only while files are being dragged over the page: the browser fires
+    // dragover every ~50ms during a drag, so a short timer hides it once those stop (drop,
+    // Esc, leaving the window). Listeners run in the capture phase, because drop zones on the
+    // page (e.g. the batch panel) stop propagation — the old enter/leave counter never heard
+    // their drop and the overlay stayed on screen.
+    let timer = 0;
     const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
-    const onEnter = (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; setDragActive(true); };
-    const onOver = (e) => { if (hasFiles(e)) e.preventDefault(); };   // otherwise the browser opens the file
-    const onLeave = (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDragActive(false); };
+    const hide = () => { clearTimeout(timer); setDragActive(false); };
+    const onOver = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();   // otherwise the browser opens the file
+      setDragActive(true);
+      clearTimeout(timer);
+      timer = setTimeout(hide, 350);
+    };
+    const onDropCapture = (e) => { if (hasFiles(e)) hide(); };
+    // a drop that no zone handled reaches window: those files start the batch upload
     const onDropWin = (e) => {
       if (!hasFiles(e)) return;
-      e.preventDefault(); depth = 0; setDragActive(false);
+      e.preventDefault();
       const files = Array.from(e.dataTransfer.files || []);
       if (files.length) { setDropFiles(files); setBatchOpen(true); }
     };
-    window.addEventListener("dragenter", onEnter);
-    window.addEventListener("dragover", onOver);
-    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("dragenter", onOver, true);
+    window.addEventListener("dragover", onOver, true);
+    window.addEventListener("drop", onDropCapture, true);
+    window.addEventListener("dragend", hide, true);
     window.addEventListener("drop", onDropWin);
     return () => {
-      window.removeEventListener("dragenter", onEnter);
-      window.removeEventListener("dragover", onOver);
-      window.removeEventListener("dragleave", onLeave);
+      hide();
+      window.removeEventListener("dragenter", onOver, true);
+      window.removeEventListener("dragover", onOver, true);
+      window.removeEventListener("drop", onDropCapture, true);
+      window.removeEventListener("dragend", hide, true);
       window.removeEventListener("drop", onDropWin);
     };
   }, [canDrop]);
