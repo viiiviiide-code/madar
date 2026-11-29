@@ -3432,3 +3432,9 @@ select{cursor:pointer}
 .work-card > .album-badge{top:128px;bottom:auto}          /* مدیریت: روی پایینِ تصویرِ ۱۶۰ پیکسلی کارت */
 .wr-thumb{position:relative}
 .wr-thumb .album-badge{left:5px;bottom:5px;padding:1px 5px 1px 4px;font-size:10px}
+
+/* زمینهٔ جایگزین رسانه‌ها (gradFor) — خاکستری ساده، بدون رنگ */
+:root{--ph-bg:#1b1f28}
+:root[data-theme="light"]{--ph-bg:#dde1e9}
+:root[data-theme="light"] :is(.media-ph,.vt-placeholder,.studio-empty,.hs-cover,.audio-cover,.gal-peek-thumb){color:var(--muted)}
+:root[data-theme="light"] .gs-play{color:var(--muted);text-shadow:none}

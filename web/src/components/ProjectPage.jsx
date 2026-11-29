@@ -1111,14 +1111,10 @@ export function LazyMedia({ work, small, fill }) {
   );
 }
 
-export function gradFor(seed) {
-  // accepts a number (work id) or a string (e.g. a URL) — strings are hashed to a number first
-  const n = typeof seed === "number" ? seed
-    : String(seed).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100000, 7);
-  const s = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5; return x - Math.floor(x); };
-  const h1 = Math.floor(s(n) * 360);
-  const h2 = (h1 + 50 + Math.floor(s(n * 3) * 60)) % 360;
-  return `linear-gradient(135deg, hsl(${h1} 55% 32%), hsl(${h2} 60% 22%))`;
+// زمینهٔ جایگزین تا وقتی تصویر/ویدئو بارگذاری نشده (یا فایلی ندارد): یک خاکستری سادهٔ هم‌رنگ تم.
+// (قبلاً برای هر اثر یک گرادیان رنگی تصادفی بود؛ امضای تابع برای سازگاری با همهٔ استفاده‌ها مانده است)
+export function gradFor() {
+  return "var(--ph-bg)";
 }
 
 /* ---- add work + Excel import ---- */
