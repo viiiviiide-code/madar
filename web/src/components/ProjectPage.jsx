@@ -4,7 +4,7 @@ import {
   ChevronRight, Plus, Trash2, MoveRight, MoveLeft, Search, ArrowUpDown,
   Upload, Play, Maximize2, Minimize2, LayoutGrid, List as ListIcon, Eye, EyeOff, RefreshCw, X,
   RotateCcw, Volume2, VolumeX, Film, Info, Star, Copy, Link2, Camera, Save, Edit3, FolderInput, Lock, CheckSquare,
-  SearchX, FolderOpen, ListOrdered, Clapperboard,
+  SearchX, FolderOpen, ListOrdered, Clapperboard, Images,
 } from "lucide-react";
 import { PageSkeleton, EmptyState } from "./States.jsx";
 import { LazyMount, useChunked, heroDelayMs, ThumbImg } from "./Lazy.jsx";
@@ -769,6 +769,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                   </div>
                 )}
                 <LazyMedia work={w} />
+                <AlbumBadge work={w} />
                 <div className="work-meta">
                   <div className="work-top">
                     <span className="chip">{typeLabel(w.type)}</span>
@@ -801,7 +802,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                     <input type="checkbox" checked={selectedIds.has(w.id)} onChange={() => toggleSelect(w.id)} />
                   </label>
                 )}
-                <div className="wr-thumb"><LazyMedia work={w} small /></div>
+                <div className="wr-thumb"><LazyMedia work={w} small /><AlbumBadge work={w} /></div>
                 <div className="wr-body">
                   <div className="wr-line1">
                     <span className="chip">{typeLabel(w.type)}</span>
@@ -1084,6 +1085,22 @@ export function Media({ work, small, big }) {
 }
 
 /* Media که فقط وقتی کارت نزدیک صفحه است ساخته می‌شود؛ قبل از آن گرادیان هم‌ارتفاع نشان می‌دهد */
+/* شمار فایل‌های آلبوم روی کارت اثر (فقط تصویر/ویدئو؛ لینک و موسیقی جزو آلبوم نیستند).
+   کوچک و کم‌رنگ — فقط برای اینکه پیش از ورود معلوم باشد اثر چند فایل دارد. */
+export function albumCount(w) {
+  return (w && Array.isArray(w.media) ? w.media : [])
+    .filter((m) => { const k = mediaKind(m.url, m.kind); return k === "image" || k === "video"; }).length;
+}
+export function AlbumBadge({ work }) {
+  const n = albumCount(work);
+  if (n < 2) return null;
+  return (
+    <span className="album-badge" title={`آلبوم: ${toFa(n)} فایل`} aria-label={`آلبوم با ${toFa(n)} فایل`}>
+      <Images size={11} strokeWidth={2.2} aria-hidden="true" />{toFa(n)}
+    </span>
+  );
+}
+
 export function LazyMedia({ work, small, fill }) {
   const style = fill ? { position: "absolute", inset: 0 } : { height: small ? 80 : 160 };
   return (

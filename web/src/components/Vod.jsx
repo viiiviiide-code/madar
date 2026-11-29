@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, ChevronLeft, ChevronDown, Play, Eye, Star, Search, X, SearchX, FolderOpen, ArrowRight, SlidersHorizontal, Check, Film, Image as ImageIcon, Frame, Music, Camera, Link2, Flame, Clock, Layers } from "lucide-react";
 import { toFa } from "../jalali";
-import { LazyMedia } from "./ProjectPage.jsx";
+import { LazyMedia, AlbumBadge } from "./ProjectPage.jsx";
 import { useChunked } from "./Lazy.jsx";
 import { EmptyState } from "./States.jsx";
 import { workMatches, matchHint } from "../search";
@@ -39,6 +39,7 @@ export function VodCard({ work, typeLabel, onOpen, rank, wide, hint }) {
           <LazyMedia work={work} fill />
           <span className="vod-type">{typeLabel(work.type)}</span>
           {!!work.featured && <span className="vod-star" title="اثر شاخص"><Star size={13} fill="currentColor" /></span>}
+          <AlbumBadge work={work} />
           <span className="vod-shade" />
           <span className="vod-play"><Play size={20} fill="currentColor" /></span>
         </div>
