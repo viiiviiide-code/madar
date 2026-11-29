@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, ChevronLeft, Maximize2, Eye, EyeOff, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronRight, ChevronLeft, ChevronDown, Maximize2, Eye, EyeOff, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
 import { api } from "../api";
 import { formatJalali, toFa, jalaliToISO } from "../jalali";
 import JalaliInput from "./JalaliInput.jsx";
@@ -12,6 +13,7 @@ import { PageSkeleton } from "./States.jsx";
 import { VodRow } from "./Vod.jsx";
 import { thumbOf } from "../thumbs";
 import WorkInsights from "./Insights.jsx";
+import VideoAmbient from "./VideoAmbient.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToWorkEditDraft } from "../uploads";
 
 /* compact number display */
@@ -58,6 +60,11 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
   const [campList,    setCampList]    = useState([]);
   const [activeIdx,   setActiveIdx]   = useState(0);
   const [linkUrl,     setLinkUrl]     = useState("");
+  const [playing,     setPlaying]     = useState(false);  // ویدئوی قاب در حال پخش است (عنوانِ روی قاب محو می‌شود)
+  const [introTitle,  setIntroTitle]  = useState(true);   // چند ثانیهٔ اول عنوان حتی حین پخش دیده شود
+  const [leftSlot,    setLeftSlot]    = useState(null);   // جای «بازگشت به آثار» در هدر (حالت نمایش)
+  const infoRef = useRef(null);
+  useEffect(() => { setLeftSlot(document.getElementById("topbar-left-slot")); }, []);
   const stageRef = useRef(null);
   const stripRef = useRef(null);
   const swipeX = useRef(null);
@@ -129,6 +136,14 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
   const galLen = visual.length;
   const visIdx = galLen ? Math.min(activeIdx, galLen - 1) : 0;
   const visKey = visual.map((m) => `${m.kind}:${m.url}`).join("\n");
+
+  // با عوض‌شدن فایل/اثر: عنوانِ روی قاب دوباره چند ثانیه کامل دیده شود
+  useEffect(() => {
+    setPlaying(false);
+    setIntroTitle(true);
+    const t = setTimeout(() => setIntroTitle(false), 4000);
+    return () => clearTimeout(t);
+  }, [visIdx, workId]);
 
   // keyboard arrows navigate the gallery (declared before any conditional return
   // so hook order stays stable). RTL-friendly: Left = next, Right = previous.
@@ -226,6 +241,8 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
   const curIdx = gallery.length ? Math.min(activeIdx, gallery.length - 1) : 0;
   const item = gallery[curIdx] || null;
   const isImg = item && item.kind !== "video" && item.kind !== "audio";
+  // حالت نمایش: عنوان اثر مثل تیزر هدر، روی خودِ قاب می‌نشیند
+  const titleOnStage = !admin && !!item;
   // قاب خودش را با نسبت واقعی رسانه تنظیم می‌کند (بدون نوار اضافی): افقی / مربع / عمودی
   // آلبوم: قابِ ثابت برای همهٔ فایل‌ها (نسبت فایل اول) تا با ورق‌زدن اندازه عوض نشود؛ تکی: نسبت خودِ فایل
   const rawAr = item ? (isAlbum ? ratios[gallery[0].url] : ratios[item.url]) : null;
@@ -442,16 +459,29 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
 
   return (
     <div className={`page ${!admin ? "work-vod" : ""}`}>
-      <button className="back" onClick={goBack}>
-        <ChevronRight size={16} /> بازگشت به آثار
-      </button>
+      {/* حالت نمایش: «بازگشت» در هدر بالا (سمت چپ) تا قاب دقیقاً وسط صفحه بنشیند */}
+      {admin ? (
+        <button className="back" onClick={goBack}>
+          <ChevronRight size={16} /> بازگشت به آثار
+        </button>
+      ) : leftSlot && createPortal(
+        <button className="hdr-back" onClick={goBack} title="بازگشت به آثار">
+          <ChevronRight size={16} /> <span>بازگشت به آثار</span>
+        </button>,
+        leftSlot
+      )}
 
       <div className={`work-view ${orient} ${audioOnly ? "audio-only" : ""}`} style={{ "--ar": arNow || 1.7778 }}>
         {/* media stage (gallery-aware) */}
         <div className="work-media-col">
-          {ambient && <div className="work-ambient" aria-hidden="true" style={{ backgroundImage: `url("${ambient}")` }} />}
+          {/* حالت نمایش: قاب در یک ناحیهٔ هم‌قدِ صفحه (زیر هدر)، دقیقاً وسط؛ با اسکرول توضیحات می‌آید */}
           {!audioOnly && (
-          <div className={`work-stage ${isImg ? "is-image" : ""} ${isAlbum ? "is-album" : ""}`} ref={stageRef}
+          <div className="stage-hero">
+          <div className={`stage-box ${isAlbum && !admin ? "has-album" : ""}`}>
+          {ambient && <div className="work-ambient" aria-hidden="true" style={{ backgroundImage: `url("${ambient}")` }} />}
+          {/* حالت نمایش + ویدئو: رنگ و حرکتِ دور قاب از خودِ فریم‌های در حال پخش */}
+          {!admin && item?.kind === "video" && <VideoAmbient stageRef={stageRef} src={item.url} />}
+          <div className={`work-stage ${isImg ? "is-image" : ""} ${isAlbum ? "is-album" : ""} ${item?.kind === "video" ? "has-video" : ""} ${playing ? "playing" : ""} ${introTitle ? "intro" : ""}`} ref={stageRef}
             onTouchStart={(e) => { swipeX.current = isAlbum ? e.touches[0].clientX : null; }} onTouchEnd={onSwipeEnd}>
             {isAlbum && ambient && <div className="stage-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${ambient}")` }} />}
             {!item && links.length > 0 && (
@@ -465,6 +495,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
             {item && item.kind === "video" && (
               <div className="media-wrap media-wrap-big">
                 <video key={item.url} className="media media-contain" src={item.url} controls autoPlay playsInline
+                  onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
                   onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) noteRatio(item.url, v.videoWidth / v.videoHeight); }} />
               </div>
             )}
@@ -475,8 +506,27 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
               </div>
             )}
 
+            {titleOnStage && (
+              <div className="stage-title">
+                <h1>{work.title}</h1>
+              </div>
+            )}
+
             {/* nav arrows (when more than one file) */}
-            {gallery.length > 1 && (
+            {/* حالت نمایش (آلبوم): داخل قاب فقط در تمام‌صفحه؛ در حالت عادی راهنماها بیرون قاب‌اند (پایین‌تر) */}
+            {gallery.length > 1 && !admin && (
+              <>
+                <button className="gal-zone gal-zone-prev" onClick={(e) => { e.stopPropagation(); goRel(-1); }}
+                  aria-label="فایل قبلی" title="قبلی">
+                  <span className="gal-handle"><ChevronRight size={26} strokeWidth={2.2} /></span>
+                </button>
+                <button className="gal-zone gal-zone-next" onClick={(e) => { e.stopPropagation(); goRel(1); }}
+                  aria-label="فایل بعدی" title="بعدی">
+                  <span className="gal-handle"><ChevronLeft size={26} strokeWidth={2.2} /></span>
+                </button>
+              </>
+            )}
+            {gallery.length > 1 && admin && (
               <>
                 <button className="gal-nav gal-prev" onClick={(e) => { e.stopPropagation(); goRel(-1); }} title="قبلی">
                   <ChevronRight size={22} />
@@ -493,6 +543,38 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                 <Maximize2 size={17} />
               </button>
             )}
+          </div>
+          {/* راهنماهای آلبوم بیرون از قاب: دستگیره‌های کناری + نقطه‌ها و شمارنده زیر قاب */}
+          {isAlbum && !admin && (
+            <>
+              <button className="gal-side gal-side-prev" onClick={() => goRel(-1)} aria-label="فایل قبلی" title="قبلی">
+                <ChevronRight size={24} strokeWidth={2.2} />
+              </button>
+              <button className="gal-side gal-side-next" onClick={() => goRel(1)} aria-label="فایل بعدی" title="بعدی">
+                <ChevronLeft size={24} strokeWidth={2.2} />
+              </button>
+              <div className="gal-pager">
+                <button className="gal-pager-arrow" onClick={() => goRel(-1)} aria-label="فایل قبلی"><ChevronRight size={18} /></button>
+                {gallery.length <= 12 && (
+                  <span className="gal-dots">
+                    {gallery.map((m, i) => (
+                      <button key={i} className={i === curIdx ? "on" : ""} onClick={() => setActiveIdx(i)}
+                        aria-label={`فایل ${toFa(i + 1)}`} aria-current={i === curIdx ? "true" : undefined} />
+                    ))}
+                  </span>
+                )}
+                <span className="gal-count" dir="ltr">{toFa(curIdx + 1)} / {toFa(gallery.length)}</span>
+                <button className="gal-pager-arrow" onClick={() => goRel(1)} aria-label="فایل بعدی"><ChevronLeft size={18} /></button>
+              </div>
+            </>
+          )}
+          </div>
+          {!admin && !isAlbum && (
+            <button className="hero-scroll" aria-label="توضیحات اثر" title="توضیحات اثر"
+              onClick={() => infoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <ChevronDown size={20} />
+            </button>
+          )}
           </div>
           )}
 
@@ -586,9 +668,11 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
         </div>
 
         {/* info aside */}
-        <aside className="work-info">
+        <aside className="work-info" ref={infoRef}>
+          {/* باکس اصلی اطلاعات (در حالت نمایش یک کارت مرتب؛ در حالت مدیریت مثل قبل) */}
+          <div className="wi-card">
           <div className="wi-top">
-            {!canManage && <span className="chip">{typeNames(work.type)}</span>}
+            {!canManage && !titleOnStage && <span className="chip">{typeNames(work.type)}</span>}
             {canManage && (
               <button className={`card-star ${draft.featured ? "on" : ""}`}
                 title={draft.featured ? "حذف از آثار شاخص" : "علامت‌گذاری به‌عنوان اثر شاخص"}
@@ -659,70 +743,79 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
           {canManage
             ? <input className="ed h1-ed" value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            : <h1>{work.title}</h1>}
-
-          <Field label="شرح اثر">
-            {canManage
-              ? <textarea className="ed" value={draft.descr || ""}
-                  onChange={(e) => setDraft({ ...draft, descr: e.target.value })} />
-              : (work.descr || "—")}
-          </Field>
-
-          <div className="info-grid">
-            <Field label="محور">
-              {canManage
-                ? <input className="ed" value={draft.axis || ""} list="axis-options-w"
-                    onChange={(e) => setDraft({ ...draft, axis: e.target.value })} />
-                : (work.axis || "—")}
-            </Field>
-            <Field label="کمپین">
-              {canManage
-                ? <input className="ed" value={draft.campaign || ""} list="campaign-options-w"
-                    onChange={(e) => setDraft({ ...draft, campaign: e.target.value })} />
-                : (work.campaign || "—")}
-            </Field>
-          </div>
-          {canManage && (
-            <>
-              <datalist id="axis-options-w">{axisList.map((v) => <option key={v} value={v} />)}</datalist>
-              <datalist id="campaign-options-w">{campList.map((v) => <option key={v} value={v} />)}</datalist>
-            </>
-          )}
+            : (!titleOnStage && <h1>{work.title}</h1>)}
 
           {canManage ? (
-            <Field label="تاریخ رویداد">
-              <label className="date-check">
-                <input type="checkbox" checked={draft.event_date != null}
-                  onChange={(e) => setDraft({ ...draft, event_date: e.target.checked ? jalaliToISO(1404, 1, 1) : null })} />
-                تاریخ رویداد دارد
-              </label>
-              {draft.event_date != null && (
-                <div style={{ marginTop: 8 }}>
-                  <JalaliInput value={draft.event_date}
-                    onChange={(d) => setDraft({ ...draft, event_date: d })} />
-                </div>
-              )}
-            </Field>
-          ) : (
-            work.event_date && (
-              <Field label="تاریخ رویداد">{formatJalali(work.event_date)}</Field>
-            )
-          )}
+            <>
+              <Field label="شرح اثر">
+                <textarea className="ed" value={draft.descr || ""}
+                  onChange={(e) => setDraft({ ...draft, descr: e.target.value })} />
+              </Field>
 
-          <Field label="کلیدواژه‌ها">
-            {canManage
-              ? <KeywordInput value={draft.keywords}
+              <div className="info-grid">
+                <Field label="محور">
+                  <input className="ed" value={draft.axis || ""} list="axis-options-w"
+                    onChange={(e) => setDraft({ ...draft, axis: e.target.value })} />
+                </Field>
+                <Field label="کمپین">
+                  <input className="ed" value={draft.campaign || ""} list="campaign-options-w"
+                    onChange={(e) => setDraft({ ...draft, campaign: e.target.value })} />
+                </Field>
+              </div>
+              <datalist id="axis-options-w">{axisList.map((v) => <option key={v} value={v} />)}</datalist>
+              <datalist id="campaign-options-w">{campList.map((v) => <option key={v} value={v} />)}</datalist>
+
+              <Field label="تاریخ رویداد">
+                <label className="date-check">
+                  <input type="checkbox" checked={draft.event_date != null}
+                    onChange={(e) => setDraft({ ...draft, event_date: e.target.checked ? jalaliToISO(1404, 1, 1) : null })} />
+                  تاریخ رویداد دارد
+                </label>
+                {draft.event_date != null && (
+                  <div style={{ marginTop: 8 }}>
+                    <JalaliInput value={draft.event_date}
+                      onChange={(d) => setDraft({ ...draft, event_date: d })} />
+                  </div>
+                )}
+              </Field>
+
+              <Field label="کلیدواژه‌ها">
+                <KeywordInput value={draft.keywords}
                   onChange={(keywords) => setDraft({ ...draft, keywords })} />
-              : (
-                <div className="wr-kws">
-                  {work.keywords.length === 0
-                    ? <span className="muted-sm">—</span>
-                    : work.keywords.map((k) => (
-                        <span key={k} className="kw-tag sm">{k}</span>
-                      ))}
-                </div>
-              )}
-          </Field>
+              </Field>
+            </>
+          ) : (() => {
+            // حالت نمایش: فقط فیلدهایی که مقدار دارند — بدون «—» های پراکنده
+            const meta = [
+              ["محور", work.axis],
+              ["کمپین", work.campaign],
+              ["تاریخ رویداد", work.event_date ? formatJalali(work.event_date) : ""],
+            ].filter(([, v]) => v && String(v).trim());
+            return (
+              <>
+                {work.descr && String(work.descr).trim() && <p className="wi-desc">{work.descr}</p>}
+                {meta.length > 0 && (
+                  <dl className="wi-meta">
+                    {meta.map(([k, v]) => (
+                      <div key={k} className="wi-meta-item"><dt>{k}</dt><dd>{v}</dd></div>
+                    ))}
+                  </dl>
+                )}
+                {work.keywords.length > 0 && (
+                  <div className="wi-kws">
+                    <span className="info-k">کلیدواژه‌ها</span>
+                    <div className="wr-kws">
+                      {work.keywords.map((k) => <span key={k} className="kw-tag sm">{k}</span>)}
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+          </div>
+
+          {/* ستون کناری: آمار و پخش تلویزیونی */}
+          <div className="wi-side">
 
           {/* platform views — social networks only; TV networks have their own section below */}
           {(!statsHiddenNow || seesHiddenStats) && (
@@ -999,6 +1092,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
               )}
             </div>
           )}
+          </div>
         </aside>
       </div>
 

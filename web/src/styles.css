@@ -2706,8 +2706,6 @@ select{cursor:pointer}
   grid-template-columns:minmax(0,calc(var(--stage-h) * var(--ar))) minmax(0,1fr);gap:36px 56px;align-items:start;
 }
 .work-vod .work-view.portrait .work-media-col,.work-vod .work-view.square .work-media-col{margin-inline:0;width:100%}
-.work-vod .work-view.portrait .work-info,.work-vod .work-view.square .work-info{grid-template-columns:1fr}
-.work-vod .work-view.portrait .work-info .pv-block,.work-vod .work-view.square .work-info .pv-block{grid-column:auto;grid-row:auto}
 @media(max-width:900px){
   .work-vod .work-view.portrait,.work-vod .work-view.square{grid-template-columns:1fr}
   .work-vod .work-view.portrait .work-media-col,.work-vod .work-view.square .work-media-col{width:min(100%,calc(var(--stage-h) * var(--ar)));margin-inline:auto}
@@ -3071,3 +3069,283 @@ select{cursor:pointer}
 .logo-actions{display:flex;flex-direction:column;gap:6px}
 .logo-hint{flex-basis:100%;color:var(--muted);font-size:12px;line-height:1.6}
 .logo-err{flex-basis:100%;color:var(--coral);font-size:12px}
+
+/* =====================================================================
+   صفحهٔ اثر (حالت نمایش) — بازطراحی: قاب پهن‌تر، اطلاعات در یک کارت مرتب
+   و آمار در ستون کناری هم‌عرض با قاب
+   ===================================================================== */
+.wi-card,.wi-side{display:contents}                 /* حالت مدیریت: چیدمان قبلی دست نمی‌خورد */
+
+.page.work-vod{max-width:1440px}
+.work-vod .work-view{--stage-h:min(78vh,820px);gap:28px}
+.work-vod .work-view.portrait,.work-vod .work-view.square{--stage-h:min(80vh,840px)}
+
+/* اطلاعات زیر قاب، دقیقاً هم‌عرض خودِ قاب */
+.work-vod .work-info{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:20px;align-items:start;
+  width:min(100%,calc(var(--stage-h) * var(--ar)));margin-inline:auto;
+}
+.work-vod .work-info:not(:has(.wi-side > *)){grid-template-columns:minmax(0,1fr)}
+.work-vod .work-info > .wi-top,.work-vod .work-info > h1{grid-column:auto}
+.work-vod .work-info .pv-block{grid-column:auto;grid-row:auto}
+
+.work-vod .wi-card{
+  display:block;min-width:0;position:relative;
+  border-radius:var(--r-lg);
+  background:
+    radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--gold) 7%,transparent),transparent 55%),
+    linear-gradient(180deg,color-mix(in srgb,var(--panel2) 55%,var(--panel)) 0%,var(--panel) 42%);
+  border:1px solid var(--line);
+  box-shadow:0 30px 70px -36px rgba(var(--shadow-rgb),.95),inset 0 1px 0 var(--line-soft);
+}
+.work-vod .wi-side{display:flex;flex-direction:column;gap:20px;min-width:0}
+.work-vod .wi-side:empty{display:none}
+.work-vod .wi-side .pv-block{margin:0}
+
+/* کارت جمع‌وجور: متن‌ها در ستون اصلی، اشتراک‌گذاری در گوشهٔ چپ */
+.work-vod .wi-card{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-items:start;
+  padding:18px 24px 20px;
+}
+.work-vod .wi-card > *{grid-column:1}
+.work-vod .wi-card > .wi-top{grid-column:2;grid-row:1 / span 4;gap:8px;justify-content:flex-end}
+.work-vod .wi-top .share-menu{margin:0}
+.work-vod .wi-top .share-dropdown{inset-inline-start:auto;inset-inline-end:0}
+.work-vod .work-info h1{
+  font-size:clamp(26px,2.6vw,38px);line-height:1.2;margin:0 0 6px;text-wrap:balance;
+}
+
+/* شرح، مشخصات و کلیدواژه‌ها — فقط مقدارهای پر */
+.wi-desc{
+  margin:0;font-size:14.5px;line-height:1.95;max-width:80ch;white-space:pre-line;text-wrap:pretty;
+  color:color-mix(in srgb,var(--ink) 84%,var(--muted));
+}
+.wi-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;margin:10px 0 0}
+.wi-meta-item{display:inline-flex;align-items:baseline;gap:6px;min-width:0;padding-inline-end:14px;margin-inline-end:14px;border-inline-end:1px solid var(--line)}
+.wi-meta-item:last-child{border-inline-end:0;margin-inline-end:0;padding-inline-end:0}
+.wi-meta dt{font-size:12px;font-weight:500;color:var(--faint)}
+.wi-meta dd{font-size:13.5px;font-weight:700;color:var(--ink);margin:0}
+.wi-kws{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.wi-kws .info-k{margin:0;font-size:12px}
+.wi-kws .wr-kws{gap:6px;margin:0}
+.wi-kws .kw-tag.sm{padding:4px 10px;border-radius:8px;font-size:12.5px}
+
+/* عنوان اثر روی قاب — مثل تیزر هدر صفحهٔ فعالیت */
+.work-vod .work-stage{container-type:inline-size}
+.stage-title{
+  position:absolute;inset-inline:0;bottom:0;z-index:3;pointer-events:none;color:#fff;
+  padding:clamp(56px,12cqi,150px) clamp(18px,3.4cqi,44px) clamp(16px,3cqi,34px);
+  background:linear-gradient(0deg,rgba(5,7,12,.88) 0%,rgba(5,7,12,.55) 42%,rgba(5,7,12,0) 100%);
+  transition:opacity .45s var(--ease),transform .45s var(--ease);
+}
+.work-stage.has-video .stage-title{padding-bottom:calc(clamp(16px,3cqi,34px) + 52px)}  /* بالای نوار کنترل ویدئو */
+.stage-title h1{
+  font-family:var(--font-display);font-weight:400;color:#fff;margin:0;
+  font-size:clamp(22px,4.4cqi,58px);line-height:1.15;text-wrap:balance;max-width:26ch;
+  text-shadow:0 2px 28px rgba(0,0,0,.55);
+}
+/* حین پخش کنار می‌رود (بعد از چند ثانیهٔ اول)؛ با نگه‌داشتن موس یا توقف برمی‌گردد */
+.work-stage.playing:not(.intro):not(:hover) .stage-title{opacity:0;transform:translateY(10px)}
+/* عکس/پوستر: با بردن موس روی تصویر، عنوان کنار می‌رود تا کل تصویر دیده شود */
+.work-stage.is-image:hover .stage-title{opacity:0;transform:translateY(10px)}
+@media(prefers-reduced-motion:reduce){.stage-title{transition:none}}
+
+/* آمار در ستون باریک: سه عدد به‌صورت «اصلی بالا، دو تا زیرش» */
+.work-vod .wi-side .ins-metrics{grid-template-columns:1fr 1fr}
+.work-vod .wi-side .ins-metric.main{grid-column:1 / -1}
+.work-vod .wi-side .pv-block.insight{padding:20px 20px 18px}
+
+
+@media(max-width:1000px){
+  .work-vod .work-info{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .work-vod .wi-card{grid-template-columns:minmax(0,1fr);padding:16px 16px 18px}
+  .work-vod .wi-card > .wi-top{grid-column:1;grid-row:auto;justify-content:flex-start;margin-bottom:12px}
+  .stage-title{padding-top:40px}
+  .work-stage.has-video .stage-title{padding-bottom:calc(14px + 46px)}
+}
+
+/* =====================================================================
+   حالت محیطی دور قاب: رنگ‌ها از خودِ ویدئو/تصویر، با حرکت آرام
+   ===================================================================== */
+.video-ambient{
+  position:absolute;inset:-64px -44px;z-index:-1;width:calc(100% + 88px);height:calc(100% + 128px);
+  pointer-events:none;border-radius:60px;opacity:0;
+  filter:blur(56px) saturate(1.7) brightness(1.05);
+  transition:opacity 1.2s var(--ease);
+  animation:ambBreath 9s ease-in-out infinite;
+}
+.video-ambient.ready{opacity:.62}
+:root[data-theme="light"] .video-ambient.ready{opacity:.4}
+/* وقتی رنگِ زنده آماده است، لایهٔ ثابتِ بندانگشتی کم‌رنگ‌تر می‌شود */
+.work-vod .work-media-col:has(.video-ambient.ready) .work-ambient{opacity:.16}
+/* عکس/پوستر: همان درخشش رنگی، با شناوری آرام */
+.work-vod .work-ambient{animation:ambDrift 14s ease-in-out infinite;transition:opacity 1s var(--ease)}
+@keyframes ambBreath{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.045)}
+}
+@keyframes ambDrift{
+  0%,100%{transform:scale(1) translate(0,0);background-position:50% 50%}
+  33%{transform:scale(1.05) translate(-10px,6px);background-position:42% 58%}
+  66%{transform:scale(1.03) translate(10px,-6px);background-position:58% 44%}
+}
+@media(prefers-reduced-motion:reduce){
+  .video-ambient,.work-vod .work-ambient{animation:none}
+}
+/* کارتی که فقط کلیدواژه دارد: خط جداکنندهٔ بالایش لازم نیست */
+.work-vod .wi-top + .wi-kws{border-top:0;padding-top:0;margin-top:0}
+.work-vod .wi-card:has(> .wi-top + .wi-kws:last-child){align-items:center}
+
+/* =====================================================================
+   صفحهٔ اثر (حالت نمایش): قاب دقیقاً وسط صفحه
+   ناحیهٔ اول هم‌قدِ صفحه (منهای هدر) است و قاب وسط آن می‌نشیند با فضای کافی
+   برای درخشش دورش؛ با اسکرول، توضیحات و آمار بالا می‌آیند.
+   ===================================================================== */
+.stage-hero,.stage-box{display:contents}            /* حالت مدیریت: بدون تغییر */
+.hero-scroll{display:none}
+
+.page.work-vod{padding-top:0}
+.work-vod .work-view,
+.work-vod .work-view.portrait,.work-vod .work-view.square{
+  --hero-pad:clamp(28px,7vh,84px);
+  --stage-h:max(220px,calc(100dvh - var(--topbar-h,64px) - 2 * var(--hero-pad)));
+  grid-template-columns:minmax(0,1fr);gap:28px;
+}
+.work-vod .work-media-col,
+.work-vod .work-view.portrait .work-media-col,.work-vod .work-view.square .work-media-col{width:100%;margin-inline:0}
+.work-vod .stage-hero{
+  display:flex;align-items:center;justify-content:center;position:relative;
+  min-height:calc(100dvh - var(--topbar-h,64px));padding-block:var(--hero-pad);
+}
+.work-vod .stage-box{display:block;position:relative;isolation:isolate;width:min(100%,calc(var(--stage-h) * var(--ar)))}
+
+/* راهنمای اسکرول: پایین ناحیهٔ قاب */
+.work-vod .hero-scroll{
+  display:flex;align-items:center;justify-content:center;position:absolute;left:50%;bottom:max(6px,calc(var(--hero-pad) / 2 - 18px));
+  width:36px;height:36px;margin-left:-18px;border-radius:50%;color:var(--muted);
+  background:color-mix(in srgb,var(--bg) 55%,transparent);border:1px solid var(--line-soft);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  animation:heroNudge 2.4s ease-in-out infinite;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.work-vod .hero-scroll:hover{color:var(--gold);border-color:var(--gold)}
+@keyframes heroNudge{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+
+/* زیر قاب: بندانگشتی‌ها و لینک‌ها وسط، اطلاعات با عرض مناسب */
+.work-vod .gallery-strip{width:fit-content;max-width:min(100%,calc(var(--stage-h) * var(--ar)));margin-inline:auto}
+.work-vod .work-links-row{justify-content:center}
+.work-vod .work-info{
+  width:min(100%,max(960px,calc(var(--stage-h) * var(--ar))));margin-inline:auto;
+  grid-template-columns:minmax(0,1fr) minmax(320px,400px);
+  scroll-margin-top:calc(var(--topbar-h,64px) + 24px);
+}
+.work-vod .work-info:not(:has(.wi-side > *)){grid-template-columns:minmax(0,1fr);width:min(100%,max(760px,calc(var(--stage-h) * var(--ar))))}
+@media(max-width:1000px){
+  .work-vod .work-info{grid-template-columns:minmax(0,1fr)}
+}
+/* گوشی عمودی: ناحیهٔ تمام‌قد فقط فضای خالی می‌سازد؛ قاب بالا با فاصلهٔ کم */
+@media(max-width:700px) and (orientation:portrait){
+  .work-vod .stage-hero{min-height:0;padding-block:22px 6px}
+  .work-vod .hero-scroll{display:none}
+  .work-vod .gallery-strip{margin-top:0}
+  .work-vod .work-view{--stage-h:min(72vh,640px)}
+}
+@media(prefers-reduced-motion:reduce){.work-vod .hero-scroll{animation:none}}
+
+/* «بازگشت به آثار» در هدر */
+.hdr-back{
+  display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 14px;border-radius:var(--r-md);
+  font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line);white-space:nowrap;
+  transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),background var(--dur) var(--ease),transform .12s;
+}
+.hdr-back:hover{color:var(--ink);border-color:var(--gold);background:var(--gold-soft)}
+.hdr-back:active{transform:scale(.97)}
+.hdr-back svg{transition:transform .25s var(--ease)}
+.hdr-back:hover svg{transform:translateX(3px)}
+@media(max-width:600px){.hdr-back span{display:none}.hdr-back{width:38px;padding:0;justify-content:center}}
+
+/* =====================================================================
+   آلبوم در حالت نمایش: جابه‌جایی از روی خودِ قاب
+   لبه‌های راست و چپ قاب ناحیهٔ کلیک‌اند (با دستگیرهٔ راهنما)، نقطه‌ها بالای قاب
+   ===================================================================== */
+.gal-zone{
+  position:absolute;top:0;bottom:0;z-index:3;width:clamp(64px,16%,180px);
+  display:flex;align-items:center;cursor:pointer;color:#fff;
+  transition:background .3s var(--ease);
+}
+.gal-zone-prev{right:0;justify-content:flex-end;padding-right:clamp(10px,1.6cqi,22px)}   /* RTL: قبلی سمت راست */
+.gal-zone-next{left:0;justify-content:flex-start;padding-left:clamp(10px,1.6cqi,22px)}
+.work-stage.has-video .gal-zone{bottom:72px;top:56px}          /* نوار کنترل ویدئو و دکمهٔ تمام‌صفحه آزاد بمانند */
+.gal-zone-prev:hover{background:linear-gradient(270deg,rgba(5,7,12,.5),transparent)}
+.gal-zone-next:hover{background:linear-gradient(90deg,rgba(5,7,12,.5),transparent)}
+.gal-handle{
+  width:clamp(42px,4.2cqi,56px);height:clamp(42px,4.2cqi,56px);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(12,15,22,.5);border:1px solid rgba(255,255,255,.22);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:0 10px 30px -10px rgba(0,0,0,.6);
+  transition:transform .25s var(--ease),background .2s,color .2s,border-color .2s,opacity .3s;
+}
+.gal-zone:hover .gal-handle{background:rgba(232,176,75,.95);color:#15110a;border-color:transparent;transform:scale(1.08)}
+.gal-zone:active .gal-handle{transform:scale(.94)}
+.gal-zone:focus-visible{outline:none}
+.gal-zone:focus-visible .gal-handle{outline:2px solid var(--gold);outline-offset:3px}
+/* چند ثانیهٔ اول: دستگیره‌ها به سمت جهت حرکت اشاره می‌کنند */
+.work-stage.intro .gal-zone-next .gal-handle{animation:galNudgeL 1.1s ease-in-out 3}
+.work-stage.intro .gal-zone-prev .gal-handle{animation:galNudgeR 1.1s ease-in-out 3}
+@keyframes galNudgeL{0%,100%{transform:translateX(0)}50%{transform:translateX(-7px)}}
+@keyframes galNudgeR{0%,100%{transform:translateX(0)}50%{transform:translateX(7px)}}
+/* حین پخش ویدئو کم‌رنگ می‌شوند، با موس برمی‌گردند */
+.work-stage.playing:not(.intro):not(:hover) .gal-handle{opacity:0}
+
+.gal-count{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;unicode-bidi:isolate;opacity:.85}
+.work-stage:fullscreen .gal-zone{width:clamp(90px,14%,220px)}
+@media(prefers-reduced-motion:reduce){.work-stage.intro .gal-handle{animation:none}}
+
+/* راهنماهای آلبوم بیرون از قاب */
+.gal-side,.gal-pager{display:none}
+.work-stage:not(:fullscreen) .gal-zone{display:none}               /* داخل قاب فقط در تمام‌صفحه */
+.work-vod .stage-box.has-album{
+  --side-w:clamp(60px,6vw,92px);
+  width:min(calc(100% - 2 * var(--side-w)),calc(var(--stage-h) * var(--ar)));
+}
+.work-vod .has-album .gal-side{
+  display:flex;align-items:center;justify-content:center;position:absolute;top:50%;z-index:2;
+  width:50px;height:50px;margin-top:-25px;border-radius:50%;color:var(--ink);
+  background:color-mix(in srgb,var(--panel2) 70%,transparent);border:1px solid var(--line);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:0 14px 34px -16px rgba(var(--shadow-rgb),.9);
+  transition:transform .25s var(--ease),background .2s,color .2s,border-color .2s;
+}
+.work-vod .has-album .gal-side-prev{right:calc(-1 * (var(--side-w) / 2 + 25px))}   /* RTL: قبلی سمت راست */
+.work-vod .has-album .gal-side-next{left:calc(-1 * (var(--side-w) / 2 + 25px))}
+.work-vod .has-album .gal-side:hover{background:var(--gold);color:#15110a;border-color:transparent;transform:scale(1.08)}
+.work-vod .has-album .gal-side:active{transform:scale(.94)}
+.work-vod .has-album .gal-side:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.work-vod .stage-hero:has(.work-stage.intro) .gal-side-next{animation:galNudgeL 1.1s ease-in-out 3}
+.work-vod .stage-hero:has(.work-stage.intro) .gal-side-prev{animation:galNudgeR 1.1s ease-in-out 3}
+
+.work-vod .has-album .gal-pager{
+  display:flex;align-items:center;gap:10px;position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
+  z-index:2;color:var(--muted);white-space:nowrap;
+}
+.work-vod .gal-pager .gal-dots button{background:color-mix(in srgb,var(--ink) 28%,transparent)}
+.work-vod .gal-pager .gal-dots button:hover{background:color-mix(in srgb,var(--ink) 60%,transparent)}
+.work-vod .gal-pager .gal-dots button.on{background:var(--gold)}
+.gal-pager-arrow{display:none}
+
+/* گوشی: کنار قاب جا نیست — دکمه‌های قبلی/بعدی کنار نقطه‌ها، زیر قاب */
+@media(max-width:700px){
+  .work-vod .stage-box.has-album{width:min(100%,calc(var(--stage-h) * var(--ar)))}
+  .work-vod .has-album .gal-side{display:none}
+  .work-vod .has-album .gal-pager{position:static;transform:none;justify-content:center;margin-top:12px}
+  .work-vod .gal-pager-arrow{
+    display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;
+    color:var(--ink);border:1px solid var(--line);background:color-mix(in srgb,var(--panel2) 70%,transparent);
+  }
+}
+@media(prefers-reduced-motion:reduce){.work-vod .gal-side{animation:none!important}}
+.gal-dots{display:flex;align-items:center;gap:6px;direction:rtl}
+.gal-dots button{width:7px;height:7px;border-radius:7px;padding:0;transition:width .3s var(--ease),background .2s}
+.gal-dots button.on{width:20px}
