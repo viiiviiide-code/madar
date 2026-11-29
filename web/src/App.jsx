@@ -291,7 +291,7 @@ export default function App() {
                       title={open ? "بستن فعالیت‌ها" : "نمایش فعالیت‌ها"}>
                       <ChevronDown size={13} className={`sb-chevron ${open ? "open" : ""}`} />
                     </button>
-                    <button className="sb-tpl-main" onClick={() => pickTemplate(t)}>
+                    <button className="sb-tpl-main" onClick={() => pickTemplate(t)} title={t.label}>
                       <Layers size={16} className="sb-ic" />
                       <span className="sb-title">{t.label}</span>
                       {!!t.locked && <Lock size={12} className="sb-lock-badge" title="این تمپلیت قفل است" />}

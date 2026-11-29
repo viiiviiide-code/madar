@@ -3438,3 +3438,15 @@ select{cursor:pointer}
 :root[data-theme="light"]{--ph-bg:#dde1e9}
 :root[data-theme="light"] :is(.media-ph,.vt-placeholder,.studio-empty,.hs-cover,.audio-cover,.gal-peek-thumb){color:var(--muted)}
 :root[data-theme="light"] .gs-play{color:var(--muted);text-shadow:none}
+
+/* منوی کناری: نام بلند تمپلیت دکمه‌های کنارش (آثار شاخص/گزارش/قفل/حذف) را از کادر بیرون نزند */
+.sidebar{width:372px}
+.sidebar-scroll{overflow-x:hidden}
+.sb-item.sb-tpl-row{gap:1px;padding:2px 0}          /* .sb-item (gap/padding بزرگ) بعد از این تعریف شده بود و جای نام را می‌گرفت */
+.sb-tpl-main{min-width:0;padding:7px 8px;gap:7px}
+.sb-tpl-main .sb-title{
+  min-width:0;white-space:normal;line-height:1.45;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.sb-tpl-main .sb-badge,.sb-tpl-main .sb-lock-badge{flex-shrink:0}
+.sb-tpl-row .sb-star{width:26px;height:26px}
