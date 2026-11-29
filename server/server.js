@@ -835,7 +835,13 @@ app.get("/api/stat-labels", (req, res) => {
 
 /* ---------- works ---------- */
 app.get("/api/works", (req, res) => {
-  const { projectId, type, q, keyword, from, to, sort, featured } = req.query;
+  const { projectId, type, q, keyword, from, to, featured } = req.query;
+  let { sort } = req.query;
+  // "curated": اگر مدیر برای این فعالیت ترتیب دستی چیده، همان؛ وگرنه پربازدیدترین‌ها (ردیف فعالیت‌ها در صفحهٔ اول)
+  if (sort === "curated") {
+    const manual = projectId && db.prepare("SELECT 1 FROM works WHERE project_id=? AND sort_order IS NOT NULL LIMIT 1").get(projectId);
+    sort = manual ? "manual" : "views";
+  }
   if (projectId && !canSeeProject(req, projectId)) return res.status(403).json({ error: "دسترسی نداری" });
   // unified: q searches text fields AND keywords; legacy keyword param also supported
   const unifiedQ = q || keyword || "";

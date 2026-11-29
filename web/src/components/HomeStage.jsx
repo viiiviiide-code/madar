@@ -252,8 +252,9 @@ function ActRow({ p, i, coverOf, typeLabel, onOpen, onOpenWork, canEdit, onEdit 
   useEffect(() => {
     if (!seen || works) return;
     let off = false;
-    // فقط ۱۴ اثر برتر همین فعالیت (نه همهٔ آثار)؛ سرور هم فقط همین‌ها را می‌سازد
-    api.works({ projectId: p.id, sort: "views", limit: 14 })
+    // فقط ۱۴ اثر همین فعالیت (نه همهٔ آثار)؛ سرور هم فقط همین‌ها را می‌سازد.
+    // اگر مدیر ترتیب آثار را چیده، همان ترتیب؛ وگرنه پربازدیدترین‌ها
+    api.works({ projectId: p.id, sort: "curated", limit: 14 })
       .then((w) => { if (!off) setWorks(Array.isArray(w) ? w : []); })
       .catch(() => { if (!off) setWorks([]); });
     return () => { off = true; };

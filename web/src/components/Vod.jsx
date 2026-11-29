@@ -243,7 +243,10 @@ export function VodBrowser({
     }
     // با داده‌های واقعی فقط چند اثر عدد بازدید دارند؛ پس از ۱ اثر هم ردیف نمایش داده می‌شود (در فعالیت‌های کوچک همان ۳ اثر قبلی)
     const topOk = rows.top.length >= (rows.mode === "few" ? 3 : 1);
-    if (topOk || rows.mode === "few") {
+    // ترتیب دستیِ مدیر: فعالیت کوچک فقط یک ردیف دارد → همان ردیف به ترتیب مدیر
+    if (manual && rows.mode === "few") {
+      list.push({ key: "all", title: "آثار این فعالیت", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
+    } else if (topOk || rows.mode === "few") {
       list.push({
         key: "top", title: topOk || rows.mode !== "few" ? "پربازدیدترین‌ها" : "آثار این فعالیت",
         hint: topOk ? "رتبه‌بندی بر اساس بازدید" : undefined,
@@ -258,6 +261,11 @@ export function VodBrowser({
         const look = typeLook(t.key);
         list.push({ key: `type:${t.key}`, title: t.label, hint: `${toFa(items.length)} اثر`, items, group: "type", Icon: look.Icon, accent: look.accent, variant: "type" });
       });
+    }
+    // ترتیب دستی: ردیفِ «همهٔ آثار/آثار این فعالیت» (به ترتیب مدیر) اول صفحه بیاید، قبل از شاخص‌ها و پربازدیدترین‌ها
+    if (manual) {
+      const i = list.findIndex((d) => d.key === "all" || d.key === "latest");
+      if (i > 0) list.unshift(...list.splice(i, 1));
     }
     return list;
   }, [rows, works.length, manual]);
