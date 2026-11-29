@@ -771,7 +771,8 @@ app.post("/api/projects/:id/duplicate", requireAdmin, (req, res) => {
       `INSERT INTO projects (title,sub,start_date,end_date,teaser_url,node_x,node_y,node_size,node_font,node_bold,orbit,template_id,created_at,created_by)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
-      src.title + " (کپی)", src.sub, src.start_date, src.end_date, src.teaser_url,
+      // همان عنوان؛ برچسب «(کپی)» نمی‌خواهیم (به‌هرحال بعداً ویرایش می‌شود)
+      src.title, src.sub, src.start_date, src.end_date, src.teaser_url,
       src.node_x, src.node_y, src.node_size, src.node_font, src.node_bold, src.orbit,
       targetTemplateId, now, req.user.id
     );

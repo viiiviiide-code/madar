@@ -1093,7 +1093,7 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
   const savedDraft = !copyFrom ? loadWorkDraft(DRAFT_KEY) : null;
   const [tab, setTab] = useState("manual"); // "manual" | "excel"
   const [f, setF] = useState(() => copyFrom ? {
-    type: copyFrom.type, title: copyFrom.title + " (کپی)", axis: copyFrom.axis || "",
+    type: copyFrom.type, title: copyFrom.title, axis: copyFrom.axis || "",
     campaign: copyFrom.campaign || "", descr: copyFrom.descr || "",
     event_date: copyFrom.event_date || null, keywords: copyFrom.keywords || [],
     url: null, featured: 0,
