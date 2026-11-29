@@ -3306,27 +3306,27 @@ select{cursor:pointer}
 /* راهنماهای آلبوم بیرون از قاب */
 .gal-side,.gal-pager{display:none}
 .work-stage:not(:fullscreen) .gal-zone{display:none}               /* داخل قاب فقط در تمام‌صفحه */
-.work-vod .stage-box.has-album{
-  --side-w:clamp(60px,6vw,92px);
+.work-vod .stage-box.has-nav{
+  --side-w:clamp(50px,4.6vw,76px);
   width:min(calc(100% - 2 * var(--side-w)),calc(var(--stage-h) * var(--ar)));
 }
-.work-vod .has-album .gal-side{
+.work-vod .has-nav .gal-side{
   display:flex;align-items:center;justify-content:center;position:absolute;top:50%;z-index:2;
-  width:50px;height:50px;margin-top:-25px;border-radius:50%;color:var(--ink);
+  width:38px;height:38px;margin-top:-19px;border-radius:50%;color:var(--ink);
   background:color-mix(in srgb,var(--panel2) 70%,transparent);border:1px solid var(--line);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   box-shadow:0 14px 34px -16px rgba(var(--shadow-rgb),.9);
   transition:transform .25s var(--ease),background .2s,color .2s,border-color .2s;
 }
-.work-vod .has-album .gal-side-prev{right:calc(-1 * (var(--side-w) / 2 + 25px))}   /* RTL: قبلی سمت راست */
-.work-vod .has-album .gal-side-next{left:calc(-1 * (var(--side-w) / 2 + 25px))}
-.work-vod .has-album .gal-side:hover{background:var(--gold);color:#15110a;border-color:transparent;transform:scale(1.08)}
-.work-vod .has-album .gal-side:active{transform:scale(.94)}
-.work-vod .has-album .gal-side:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.work-vod .has-nav .gal-side-prev{right:calc(-1 * (var(--side-w) / 2 + 19px))}   /* RTL: قبلی سمت راست */
+.work-vod .has-nav .gal-side-next{left:calc(-1 * (var(--side-w) / 2 + 19px))}
+.work-vod .has-nav .gal-side:hover{background:var(--gold);color:#15110a;border-color:transparent;transform:scale(1.08)}
+.work-vod .has-nav .gal-side:active{transform:scale(.94)}
+.work-vod .has-nav .gal-side:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .work-vod .stage-hero:has(.work-stage.intro) .gal-side-next{animation:galNudgeL 1.1s ease-in-out 3}
 .work-vod .stage-hero:has(.work-stage.intro) .gal-side-prev{animation:galNudgeR 1.1s ease-in-out 3}
 
-.work-vod .has-album .gal-pager{
+.work-vod .has-nav .gal-pager{
   display:flex;align-items:center;gap:10px;position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
   z-index:2;color:var(--muted);white-space:nowrap;
 }
@@ -3337,9 +3337,9 @@ select{cursor:pointer}
 
 /* گوشی: کنار قاب جا نیست — دکمه‌های قبلی/بعدی کنار نقطه‌ها، زیر قاب */
 @media(max-width:700px){
-  .work-vod .stage-box.has-album{width:min(100%,calc(var(--stage-h) * var(--ar)))}
-  .work-vod .has-album .gal-side{display:none}
-  .work-vod .has-album .gal-pager{position:static;transform:none;justify-content:center;margin-top:12px}
+  .work-vod .stage-box.has-nav{width:min(100%,calc(var(--stage-h) * var(--ar)))}
+  .work-vod .has-nav .gal-side{display:none}
+  .work-vod .has-nav .gal-pager{position:static;transform:none;justify-content:center;margin-top:12px}
   .work-vod .gal-pager-arrow{
     display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;
     color:var(--ink);border:1px solid var(--line);background:color-mix(in srgb,var(--panel2) 70%,transparent);
@@ -3349,3 +3349,34 @@ select{cursor:pointer}
 .gal-dots{display:flex;align-items:center;gap:6px;direction:rtl}
 .gal-dots button{width:7px;height:7px;border-radius:7px;padding:0;transition:width .3s var(--ease),background .2s}
 .gal-dots button.on{width:20px}
+
+/* =====================================================================
+   اثر بعدی/قبلی همین فعالیت (حالت نمایش)
+   در دو سرِ آلبوم یا برای اثر تک‌فایلی، دستگیرهٔ کناری به اثر همسایه می‌رود و
+   با بردن موس، کارت پیش‌نمایشش (تصویر کوچک + عنوان) کنار دستگیره باز می‌شود.
+   ===================================================================== */
+.work-vod .has-nav .gal-side.is-work{background:color-mix(in srgb,var(--gold) 16%,var(--panel2));border-color:color-mix(in srgb,var(--gold) 45%,var(--line));color:var(--gold)}
+.work-vod .has-nav .gal-side.is-work:hover{background:var(--gold);color:#15110a}
+.gal-peek{
+  position:absolute;top:calc(100% + 12px);z-index:6;width:250px;display:flex;align-items:center;gap:10px;padding:8px;
+  border-radius:14px;text-align:start;color:var(--ink);pointer-events:none;
+  background:color-mix(in srgb,var(--panel2) 92%,transparent);border:1px solid var(--line);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 24px 50px -22px rgba(var(--shadow-rgb),.95);
+  opacity:0;transform:translateY(-6px);transition:opacity .2s var(--ease),transform .25s var(--ease);
+}
+.gal-side-prev .gal-peek{right:0}          /* دستگیرهٔ راست: کارت به سمت داخل صفحه باز شود */
+.gal-side-next .gal-peek{left:0}
+.gal-side:hover .gal-peek,.gal-side:focus-visible .gal-peek{opacity:1;transform:none}
+.gal-peek-thumb{flex:0 0 86px;height:52px;border-radius:9px;overflow:hidden;display:block}
+.gal-peek-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.gal-peek-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gal-peek-t small{font-size:11px;font-weight:600;color:var(--gold)}
+.gal-peek-t b{font-size:13px;font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* شمارندهٔ «اثر ۳ از ۱۲» در دسکتاپ لازم نیست (دستگیره‌ها کنار قاب‌اند)؛ در گوشی با دکمه‌ها زیر قاب */
+.work-vod .has-nav .gal-pager.works-only{display:none}
+.gal-pager-arrow:disabled{opacity:.3;cursor:default}
+@media(max-width:700px){
+  .work-vod .has-nav .gal-pager.works-only{display:flex}
+  .work-vod .has-nav .gal-pager .gal-count{font-size:12.5px;color:var(--muted)}
+}

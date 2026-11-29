@@ -3,10 +3,16 @@ import { GripVertical, ChevronUp, ChevronDown, X, Save, Film } from "lucide-reac
 import { api } from "../api";
 import { toFa, formatJalaliMonth } from "../jalali";
 
-/* تغییر ترتیب فعالیت‌های یک تمپلیت با کشیدن و رها کردن.
+/* تغییر ترتیب با کشیدن و رها کردن — پیش‌فرض برای فعالیت‌های یک تمپلیت؛ با پراپ‌های اختیاری
+   (heading / saveOrder / thumbOf / subOf / hint) برای آثار یک فعالیت هم استفاده می‌شود.
    با موس و لمس کار می‌کند (Pointer Events) و دکمه‌های بالا/پایین هم برای صفحه‌کلید دارد.
-   ترتیب فقط با «ذخیره» ثبت می‌شود و بعد در همهٔ نماهای صفحهٔ اول، منوی کناری و گزارش اعمال می‌شود. */
-export default function ReorderActivities({ templateId, templateLabel, items, onSaved, onClose }) {
+   ترتیب فقط با «ذخیره» ثبت می‌شود. */
+export default function ReorderActivities({
+  templateId, templateLabel, items, onSaved, onClose,
+  heading, hint, saveOrder,
+  thumbOf = (p) => p.cover_url,
+  subOf = (p) => (p.start_date ? formatJalaliMonth(p.start_date) : "بدون تاریخ"),
+}) {
   const [list, setList] = useState(items);
   const [dragId, setDragId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -74,7 +80,8 @@ export default function ReorderActivities({ templateId, templateLabel, items, on
   const save = async () => {
     setBusy(true); setErr("");
     try {
-      await api.reorderActivities(templateId, list.map((p) => p.id));
+      const ids = list.map((p) => p.id);
+      await (saveOrder ? saveOrder(ids) : api.reorderActivities(templateId, ids));
       onSaved();
     } catch (e) {
       setErr(e?.message || "ذخیره نشد");
@@ -84,12 +91,12 @@ export default function ReorderActivities({ templateId, templateLabel, items, on
 
   return (
     <div className="modal-overlay" onClick={() => !drag.current && onClose()}>
-      <div className="modal-card ro-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="تغییر ترتیب فعالیت‌ها">
+      <div className="modal-card ro-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={heading || "تغییر ترتیب فعالیت‌ها"}>
         <div className="tp-head">
-          <h3>ترتیب فعالیت‌های «{templateLabel}»</h3>
+          <h3>{heading || `ترتیب فعالیت‌های «${templateLabel}»`}</h3>
           <button className="x-btn" onClick={onClose} title="بستن"><X size={18} /></button>
         </div>
-        <p className="muted-sm">فعالیت‌ها را از دستگیره بکشید و جابه‌جا کنید (یا با دکمه‌های بالا/پایین)، بعد «ذخیره» بزنید.</p>
+        <p className="muted-sm">{hint || "فعالیت‌ها را از دستگیره بکشید و جابه‌جا کنید (یا با دکمه‌های بالا/پایین)، بعد «ذخیره» بزنید."}</p>
 
         <div className="ro-list" ref={listRef} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           {list.map((p, i) => (
@@ -100,12 +107,13 @@ export default function ReorderActivities({ templateId, templateLabel, items, on
                 <GripVertical size={18} />
               </button>
               <span className="ro-num">{toFa(i + 1)}</span>
-              {p.cover_url
-                ? <img className="ro-thumb" src={p.cover_url} alt="" draggable={false} />
+              {thumbOf(p)
+                ? <img className="ro-thumb" src={thumbOf(p)} alt="" draggable={false} loading="lazy"
+                    onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                 : <span className="ro-thumb ph"><Film size={16} /></span>}
               <span className="ro-text">
                 <b>{p.title}</b>
-                <small>{p.start_date ? formatJalaliMonth(p.start_date) : "بدون تاریخ"}</small>
+                <small>{subOf(p)}</small>
               </span>
               <span className="ro-arrows">
                 <button onClick={() => move(i, i - 1)} disabled={i === 0} title="بالاتر" aria-label="بالاتر"><ChevronUp size={15} /></button>

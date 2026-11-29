@@ -194,6 +194,22 @@ function FilterDropdown({ types, type, setType, featuredOnly, setFeaturedOnly })
   );
 }
 
+// ترتیب نمایش آثار یک فعالیت: اگر مدیر ترتیب دستی چیده باشد همان (آثارِ هنوز جانگرفته بالای فهرست،
+// جدیدترین اول)، وگرنه بر اساس تاریخ رویداد. صفحهٔ اثر هم «اثر بعدی/قبلی» را با همین تابع می‌سازد.
+const byEventDate = (a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")) || b.id - a.id;
+export const hasManualOrder = (list) => list.some((w) => w.sort_order != null);
+export function orderWorks(list) {
+  const copy = [...list];
+  if (!hasManualOrder(copy)) return copy.sort(byEventDate);
+  return copy.sort((a, b) => {
+    const ao = a.sort_order, bo = b.sort_order;
+    if (ao == null && bo == null) return String(b.created_at || "").localeCompare(String(a.created_at || "")) || b.id - a.id;
+    if (ao == null) return -1;
+    if (bo == null) return 1;
+    return ao - bo;
+  });
+}
+
 export function VodBrowser({
   works, types, typeLabel, onOpen,
   q, setQ, type, setType, featuredOnly, setFeaturedOnly,
@@ -206,13 +222,13 @@ export function VodBrowser({
   const [seeAllQ, setSeeAllQ] = useState(initialSeeAllQ || "");   // جستجو فقط داخل همین دسته
   useEffect(() => { onSeeAllChange?.(seeAll, seeAllSort, seeAllQ); }, [seeAll, seeAllSort, seeAllQ]);
 
+  const manual = hasManualOrder(works);
   const rows = useMemo(() => {
-    const byDate = (a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")) || b.id - a.id;
-    const featured = works.filter((w) => w.featured).sort(byDate);
+    const featured = orderWorks(works.filter((w) => w.featured));
     const top = [...works].filter((w) => !w.statsHiddenBy).sort((a, b) => (b.totalViews || 0) - (a.totalViews || 0)).filter((w) => (w.totalViews || 0) > 0);
-    const all = [...works].sort(byDate);
+    const all = orderWorks(works);
     const perType = types
-      .map((t) => ({ t, items: works.filter((w) => String(w.type || "").split(",").includes(t.key)).sort(byDate) }))
+      .map((t) => ({ t, items: orderWorks(works.filter((w) => String(w.type || "").split(",").includes(t.key))) }))
       .filter((r) => r.items.length >= 2);
     const n = works.length;
     return { featured, top, all, perType, mode: n <= 4 ? "few" : n <= 8 ? "some" : "many" };
@@ -237,14 +253,14 @@ export function VodBrowser({
     }
     if (rows.mode === "some") list.push({ key: "all", title: "همهٔ آثار", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
     if (rows.mode === "many") {
-      list.push({ key: "latest", title: "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
+      list.push({ key: "latest", title: manual ? "آثار این فعالیت" : "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
       rows.perType.forEach(({ t, items }) => {
         const look = typeLook(t.key);
         list.push({ key: `type:${t.key}`, title: t.label, hint: `${toFa(items.length)} اثر`, items, group: "type", Icon: look.Icon, accent: look.accent, variant: "type" });
       });
     }
     return list;
-  }, [rows, works.length]);
+  }, [rows, works.length, manual]);
 
   // نوع‌های موجود را وقتی فیلتری فعال نیست به‌خاطر می‌سپاریم؛ وگرنه با فعال‌بودن یک فیلتر، گزینه‌های دیگر ناپدید می‌شوند
   const [seenTypes, setSeenTypes] = useState(null);
@@ -257,7 +273,7 @@ export function VodBrowser({
   );
 
   const goTop = () => document.getElementById("vod-rows")?.scrollIntoView({ block: "start" });
-  const openAll = (key) => { setSeeAll(key); setSeeAllSort("new"); setSeeAllQ(""); requestAnimationFrame(goTop); };
+  const openAll = (key) => { setSeeAll(key); setSeeAllSort(manual ? "manual" : "new"); setSeeAllQ(""); requestAnimationFrame(goTop); };
   const closeAll = () => { setSeeAll(null); setSeeAllQ(""); requestAnimationFrame(goTop); };
 
   // فیلتر یا جستجو که فعال شد، از حالت «نمایش همه» خارج می‌شویم
@@ -274,6 +290,7 @@ export function VodBrowser({
     if (!current) return [];
     const d = (a) => String(a.event_date || "");
     const copy = seeAllQ.trim() ? current.items.filter((w) => workMatches(w, seeAllQ)) : [...current.items];
+    if (seeAllSort === "manual") return orderWorks(copy);
     if (seeAllSort === "views") return copy.sort((a, b) => (b.totalViews || 0) - (a.totalViews || 0));
     if (seeAllSort === "old") return copy.sort((a, b) => d(a).localeCompare(d(b)) || a.id - b.id);
     return copy.sort((a, b) => d(b).localeCompare(d(a)) || b.id - a.id);
@@ -322,7 +339,7 @@ export function VodBrowser({
               <p>{seeAllQ.trim() ? `${toFa(currentItems.length)} از ${toFa(current.items.length)} اثر` : `${toFa(currentItems.length)} اثر`}</p>
             </div>
             <div className="vod-pills" role="group" aria-label="مرتب‌سازی">
-              {[["new", "جدیدترین"], ["views", "پربازدیدترین"], ["old", "قدیمی‌ترین"]].map(([k, l]) => (
+              {[...(manual ? [["manual", "ترتیب فعالیت"]] : []), ["new", "جدیدترین"], ["views", "پربازدیدترین"], ["old", "قدیمی‌ترین"]].map(([k, l]) => (
                 <button key={k} className={`vod-pill ${seeAllSort === k ? "on" : ""}`} aria-pressed={seeAllSort === k} onClick={() => setSeeAllSort(k)}>{l}</button>
               ))}
             </div>

@@ -4,7 +4,7 @@ import {
   ChevronRight, Plus, Trash2, MoveRight, MoveLeft, Search, ArrowUpDown,
   Upload, Play, Maximize2, Minimize2, LayoutGrid, List as ListIcon, Eye, EyeOff, RefreshCw, X,
   RotateCcw, Volume2, VolumeX, Film, Info, Star, Copy, Link2, Camera, Save, Edit3, FolderInput, Lock, CheckSquare,
-  SearchX, FolderOpen,
+  SearchX, FolderOpen, ListOrdered,
 } from "lucide-react";
 import { PageSkeleton, EmptyState } from "./States.jsx";
 import { LazyMount, useChunked, heroDelayMs, ThumbImg } from "./Lazy.jsx";
@@ -17,6 +17,7 @@ import CopyWorkModal from "./CopyWorkModal.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, cancelTarget } from "../uploads";
 import BatchUpload, { batchCount } from "./BatchUpload.jsx";
 import ActTitle from "./ActTitle.jsx";
+import ReorderActivities from "./ReorderActivities.jsx";
 
 /* remembers the works-list view (filters + grid/list mode) and which work was last
    opened, per activity, so coming back from a work's page restores exactly where the
@@ -65,7 +66,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const [works,   setWorks]   = useState([]);
   const [q,       setQ]       = useState(initialQuery || savedView?.q || "");   // unified search
   const [type,    setType]    = useState(savedView?.type || "all");
-  const [sort,    setSort]    = useState(savedView?.sort || "new");
+  // پیش‌فرض: ترتیب دستیِ مدیر (اگر ترتیبی نچیده باشد، همان «جدیدترین» است)
+  const [sort,    setSort]    = useState(savedView?.sort || "manual");
+  const [reorderList, setReorderList] = useState(null);   // آثار برای پنجرهٔ «ترتیب آثار»
   const [featuredOnly, setFeaturedOnly] = useState(savedView?.featuredOnly || false);
   const [viewMode,setViewMode]= useState(savedView?.viewMode || "list");
   // «نمایش همه»ی ردیف‌ها (مثلاً همهٔ ویدئوها) هم با برگشت از صفحهٔ اثر حفظ شود
@@ -571,12 +574,32 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                     {!batchOpen && batchCount(project.id) > 0 && <span className="count-badge">{toFa(batchCount(project.id))}</span>}
                   </button>
                 )}
+                {canManage && works.length > 1 && (
+                  <button className="btn ghost sm" title="چیدن ترتیب آثار این فعالیت با کشیدن و رها کردن"
+                    onClick={() => api.works({ projectId: project.id, sort: "manual" })
+                      .then((w) => setReorderList(Array.isArray(w) ? w : [])).catch(() => {})}>
+                    <ListOrdered size={14} /> ترتیب آثار
+                  </button>
+                )}
                 <button className="btn ghost sm" onClick={() => setAddOpen((v) => !v)}>
                   <Plus size={14} /> افزودن اثر
                 </button>
               </div>
             )}
           </div>
+        )}
+
+        {reorderList && (
+          <ReorderActivities
+            items={reorderList}
+            heading={`ترتیب آثار «${project.title}»`}
+            hint="آثار را از دستگیره بکشید و جابه‌جا کنید (یا با دکمه‌های بالا/پایین)، بعد «ذخیره» بزنید. صفحهٔ نمایش و «اثر بعدی/قبلی» همین ترتیب را دنبال می‌کنند."
+            saveOrder={(ids) => api.reorderWorks(project.id, ids)}
+            thumbOf={(w) => (w.url ? thumbOf(w.url, 480) || (mediaKind(w.url, w.type) === "image" ? w.url : null) : null)}
+            subOf={(w) => [String(w.type || "").split(",").filter(Boolean).map((k) => types.find((t) => t.key === k)?.label || k).join("، "), w.event_date ? formatJalali(w.event_date) : ""].filter(Boolean).join(" · ") || "—"}
+            onSaved={() => { setReorderList(null); setSort("manual"); setRefresh((x) => x + 1); }}
+            onClose={() => setReorderList(null)}
+          />
         )}
 
         {batchOpen && canDrop && (
@@ -655,6 +678,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           <div className="sort">
             <ArrowUpDown size={15} className="muted" />
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="manual">ترتیب دستی</option>
               <option value="new">جدیدترین</option>
               <option value="old">قدیمی‌ترین</option>
               <option value="views">پربازدیدترین</option>

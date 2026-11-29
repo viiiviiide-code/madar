@@ -167,6 +167,7 @@ addCol("templates", "hide_stats", "INTEGER DEFAULT 0");
 // manual order of a template's activities (drag & drop). NULL = not ordered yet → after the
 // ordered ones, by start date. only used inside a template; date views stay chronological
 addCol("projects", "sort_order", "INTEGER");
+addCol("works", "sort_order", "INTEGER"); // manual order of works inside their activity (NULL = not placed yet → newest first, on top)
 addCol("projects", "logo_url", "TEXT"); // optional transparent PNG shown instead of the activity's title
 addCol("users", "owner", "INTEGER DEFAULT 0"); // "archive owner" — the only account that can touch a locked template
 addCol("works", "copied_from_work_id", "INTEGER"); // set when a work was created via "copy to another activity" —

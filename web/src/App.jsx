@@ -175,9 +175,11 @@ export default function App() {
     return () => ro.disconnect();
   }, [user, settings]);
 
-  const go = (next) => {
+  // replace: جابه‌جایی بین آثار یک فعالیت تاریخچه را پر نکند — «بازگشت» مرورگر به خود فعالیت برگردد
+  const go = (next, { replace = false } = {}) => {
     setView(next);
-    window.history.pushState(next, "", locationFromView(next));
+    if (replace) window.history.replaceState(next, "", locationFromView(next));
+    else window.history.pushState(next, "", locationFromView(next));
   };
 
   const updateSetting = (patch) => {
@@ -483,6 +485,12 @@ export default function App() {
             platforms={platforms} reloadMeta={loadMeta}
             goBack={() => go({ name: "project", id: view.id })}
             openWork={(workId) => go({ name: "work", id: view.id, workId })}
+            openSibling={(workId) => {
+              // برگشت به فعالیت روی آخرین اثرِ دیده‌شده اسکرول کند
+              try { sessionStorage.setItem(`madar_lastwork_${view.id}`, String(workId)); } catch {}
+              go({ name: "work", id: view.id, workId }, { replace: true });
+              window.scrollTo({ top: 0 });
+            }}
             openProjectWithQuery={(q) => go({ name: "project", id: view.id, q })}
           />
         )}

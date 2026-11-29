@@ -10,11 +10,39 @@ import CopyWorkModal from "./CopyWorkModal.jsx";
 import { Media, gradFor, VideoThumb, mediaKind, linkHost } from "./ProjectPage.jsx";
 import { confirmDialog, alertDialog } from "./Dialog.jsx";
 import { PageSkeleton } from "./States.jsx";
-import { VodRow } from "./Vod.jsx";
+import { VodRow, orderWorks } from "./Vod.jsx";
 import { thumbOf } from "../thumbs";
 import WorkInsights from "./Insights.jsx";
 import VideoAmbient from "./VideoAmbient.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToWorkEditDraft } from "../uploads";
+
+/* حافظهٔ کوتاه‌مدت برای جابه‌جایی سریع بین آثار یک فعالیت (فقط حالت نمایش):
+   فهرست آثار فعالیت (برای «اثر بعدی/قبلی») و جزئیات آثارِ همسایه که از قبل گرفته شده‌اند */
+const CACHE_MS = 60 * 1000;
+const sibCache = new Map();    // projectId → { t, list }
+const workCache = new Map();   // workId → { t, w }
+const fresh = (e) => e && Date.now() - e.t < CACHE_MS;
+const firstMediaOf = (w) => {
+  const m = (w.media && w.media[0]) || (w.url ? { url: w.url, kind: w.type } : null);
+  return m ? { url: m.url, kind: mediaKind(m.url, m.kind) } : null;
+};
+
+/* کارت کوچک پیش‌نمایش اثر بعدی/قبلی، روی دستگیرهٔ کنار قاب */
+function WorkPeek({ w, label, n, total }) {
+  const m = firstMediaOf(w);
+  const th = m && m.kind !== "link" && m.kind !== "audio" ? (thumbOf(m.url, 480) || (m.kind === "image" ? m.url : null)) : null;
+  return (
+    <span className="gal-peek" aria-hidden="true">
+      <span className="gal-peek-thumb" style={{ background: gradFor(w.id) }}>
+        {th && <img src={th} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      </span>
+      <span className="gal-peek-t">
+        <small>{label}{total > 1 ? ` — ${toFa(n)} از ${toFa(total)}` : ""}</small>
+        <b>{w.title}</b>
+      </span>
+    </span>
+  );
+}
 
 /* compact number display */
 function fmtNum(n) {
@@ -22,7 +50,7 @@ function fmtNum(n) {
   return toFa(v.toLocaleString("en-US"));
 }
 
-export default function WorkPage({ workId, projectId, admin, canEditEngagement = false, isOwner = false, platforms, reloadMeta, types: typesProp = [], goBack, openWork, openProjectWithQuery }) {
+export default function WorkPage({ workId, projectId, admin, canEditEngagement = false, isOwner = false, platforms, reloadMeta, types: typesProp = [], goBack, openWork, openSibling, openProjectWithQuery }) {
   // fetch our own copy of the work-types list — self-contained, so this never
   // depends on whether/when the parent happened to pass a populated `types` prop
   const [ownTypes, setOwnTypes] = useState(typesProp);
@@ -94,7 +122,9 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
 
   const load = async () => {
     try {
-      const w = await api.work(workId);
+      // حالت نمایش: اگر این اثر همین الان (به‌عنوان همسایه) گرفته شده، بدون انتظار نمایش داده شود
+      const pre = !admin && workCache.get(String(workId));
+      const w = fresh(pre) ? pre.w : await api.work(workId);
       if (!w || w.error || !w.id) { setNotFound(true); return; }
       const nw = normalize(w);
       setWork(nw);
@@ -145,10 +175,55 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
     return () => clearTimeout(t);
   }, [visIdx, workId]);
 
+  // آثار همین فعالیت به همان ترتیبِ صفحهٔ فعالیت — برای «اثر بعدی/قبلی» (حالت نمایش)
+  const [siblings, setSiblings] = useState(() => (!admin && sibCache.get(String(projectId))?.list) || []);
+  useEffect(() => {
+    if (admin) return;
+    const c = sibCache.get(String(projectId));
+    if (fresh(c)) { setSiblings(c.list); return; }
+    let dead = false;
+    api.works({ projectId }).then((w) => {
+      if (dead || !Array.isArray(w)) return;
+      const list = orderWorks(w);
+      sibCache.set(String(projectId), { t: Date.now(), list });
+      setSiblings(list);
+    }).catch(() => {});
+    return () => { dead = true; };
+  }, [projectId, admin]);
+  const sibIdx = siblings.findIndex((w) => String(w.id) === String(workId));
+  const prevWork = sibIdx > 0 ? siblings[sibIdx - 1] : null;
+  const nextWork = sibIdx >= 0 && sibIdx < siblings.length - 1 ? siblings[sibIdx + 1] : null;
+  // اثرهای همسایه از قبل گرفته شوند تا رفتن به بعدی/قبلی فوری باشد
+  useEffect(() => {
+    if (admin) return;
+    [nextWork, prevWork].forEach((s) => {
+      if (!s || fresh(workCache.get(String(s.id)))) return;
+      api.work(s.id).then((r) => { if (r && r.id) workCache.set(String(s.id), { t: Date.now(), w: r }); }).catch(() => {});
+      const m = firstMediaOf(s);
+      if (m && m.kind === "image") { const im = new Image(); im.src = m.url; }
+    });
+  }, [admin, nextWork?.id, prevWork?.id]);
+
+  // حالت نمایش: فلش‌های صفحه‌کلید فایل‌های آلبوم را ورق می‌زنند و در دو سرِ آلبوم (یا برای اثر تک‌فایلی)
+  // به اثر قبلی/بعدی می‌روند. RTL: چپ = بعدی، راست = قبلی.
+  const stepRef = useRef(null);
+  useEffect(() => {
+    if (admin) return;
+    const onKey = (e) => {
+      const t = e.target && e.target.tagName;
+      if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || t === "AUDIO" || t === "VIDEO") return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); stepRef.current?.(1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); stepRef.current?.(-1); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [admin]);
+
   // keyboard arrows navigate the gallery (declared before any conditional return
   // so hook order stays stable). RTL-friendly: Left = next, Right = previous.
+  // (فقط حالت مدیریت؛ حالت نمایش با stepRef بالا)
   useEffect(() => {
-    if (galLen < 2) return;
+    if (galLen < 2 || !admin) return;
     const onKey = (e) => {
       const t = e.target && e.target.tagName;
       if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || t === "AUDIO" || t === "VIDEO") return;
@@ -255,10 +330,28 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
   };
   const onSwipeEnd = (e) => {
     const x0 = swipeX.current; swipeX.current = null;
-    if (x0 == null || !isAlbum || (e.target && e.target.tagName === "VIDEO")) return;
+    if (x0 == null || (e.target && e.target.tagName === "VIDEO")) return;
     const dx = e.changedTouches[0].clientX - x0;
-    if (Math.abs(dx) > 50) goRel(dx < 0 ? 1 : -1);   // RTL: کشیدن به چپ = بعدی
+    if (Math.abs(dx) > 50) {                           // RTL: کشیدن به چپ = بعدی
+      if (!admin) step(dx < 0 ? 1 : -1);
+      else if (isAlbum) goRel(dx < 0 ? 1 : -1);
+    }
   };
+  // حالت نمایش: یک قدم جلو/عقب — اول داخل آلبوم، در دو سرِ آن به اثر بعدی/قبلی همین فعالیت
+  const step = (d) => {
+    if (isAlbum) {
+      const ni = curIdx + d;
+      if (ni >= 0 && ni < gallery.length) { setActiveIdx(ni); return; }
+    }
+    const w = d > 0 ? nextWork : prevWork;
+    if (w && openSibling) openSibling(w.id);
+  };
+  stepRef.current = step;
+  const prevInAlbum = isAlbum && curIdx > 0;
+  const nextInAlbum = isAlbum && curIdx < gallery.length - 1;
+  const canPrev = prevInAlbum || !!prevWork;
+  const canNext = nextInAlbum || !!nextWork;
+  const showNav = !admin && (isAlbum || !!prevWork || !!nextWork);
   const goRel = (delta) => {
     if (gallery.length < 2) return;
     setActiveIdx((i) => {
@@ -477,12 +570,12 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
           {/* حالت نمایش: قاب در یک ناحیهٔ هم‌قدِ صفحه (زیر هدر)، دقیقاً وسط؛ با اسکرول توضیحات می‌آید */}
           {!audioOnly && (
           <div className="stage-hero">
-          <div className={`stage-box ${isAlbum && !admin ? "has-album" : ""}`}>
+          <div className={`stage-box ${showNav ? "has-nav" : ""}`}>
           {ambient && <div className="work-ambient" aria-hidden="true" style={{ backgroundImage: `url("${ambient}")` }} />}
           {/* حالت نمایش + ویدئو: رنگ و حرکتِ دور قاب از خودِ فریم‌های در حال پخش */}
           {!admin && item?.kind === "video" && <VideoAmbient stageRef={stageRef} src={item.url} />}
           <div className={`work-stage ${isImg ? "is-image" : ""} ${isAlbum ? "is-album" : ""} ${item?.kind === "video" ? "has-video" : ""} ${playing ? "playing" : ""} ${introTitle ? "intro" : ""}`} ref={stageRef}
-            onTouchStart={(e) => { swipeX.current = isAlbum ? e.touches[0].clientX : null; }} onTouchEnd={onSwipeEnd}>
+            onTouchStart={(e) => { swipeX.current = (isAlbum || showNav) ? e.touches[0].clientX : null; }} onTouchEnd={onSwipeEnd}>
             {isAlbum && ambient && <div className="stage-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${ambient}")` }} />}
             {!item && links.length > 0 && (
               <a className="media media-ph media-link" href={links[0].url} target="_blank" rel="noreferrer"
@@ -544,18 +637,28 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
               </button>
             )}
           </div>
-          {/* راهنماهای آلبوم بیرون از قاب: دستگیره‌های کناری + نقطه‌ها و شمارنده زیر قاب */}
-          {isAlbum && !admin && (
+          {/* راهنماهای بیرون از قاب: دستگیره‌های کناری (فایل بعدی/قبلی آلبوم، و در دو سرِ آن اثر بعدی/قبلی
+              همین فعالیت با کارت پیش‌نمایش) + نقطه‌ها و شمارنده زیر قاب */}
+          {showNav && (
             <>
-              <button className="gal-side gal-side-prev" onClick={() => goRel(-1)} aria-label="فایل قبلی" title="قبلی">
-                <ChevronRight size={24} strokeWidth={2.2} />
-              </button>
-              <button className="gal-side gal-side-next" onClick={() => goRel(1)} aria-label="فایل بعدی" title="بعدی">
-                <ChevronLeft size={24} strokeWidth={2.2} />
-              </button>
-              <div className="gal-pager">
-                <button className="gal-pager-arrow" onClick={() => goRel(-1)} aria-label="فایل قبلی"><ChevronRight size={18} /></button>
-                {gallery.length <= 12 && (
+              {canPrev && (
+                <button className={`gal-side gal-side-prev ${prevInAlbum ? "" : "is-work"}`} onClick={() => step(-1)}
+                  aria-label={prevInAlbum ? "فایل قبلی" : `اثر قبلی: ${prevWork.title}`}>
+                  <ChevronRight size={18} strokeWidth={2.2} />
+                  {!prevInAlbum && <WorkPeek w={prevWork} label="اثر قبلی" n={sibIdx} total={siblings.length} />}
+                </button>
+              )}
+              {canNext && (
+                <button className={`gal-side gal-side-next ${nextInAlbum ? "" : "is-work"}`} onClick={() => step(1)}
+                  aria-label={nextInAlbum ? "فایل بعدی" : `اثر بعدی: ${nextWork.title}`}>
+                  <ChevronLeft size={18} strokeWidth={2.2} />
+                  {!nextInAlbum && <WorkPeek w={nextWork} label="اثر بعدی" n={sibIdx + 2} total={siblings.length} />}
+                </button>
+              )}
+              <div className={`gal-pager ${isAlbum ? "" : "works-only"}`}>
+                <button className="gal-pager-arrow" onClick={() => step(-1)} disabled={!canPrev}
+                  aria-label={prevInAlbum ? "فایل قبلی" : "اثر قبلی"}><ChevronRight size={18} /></button>
+                {isAlbum && gallery.length <= 12 && (
                   <span className="gal-dots">
                     {gallery.map((m, i) => (
                       <button key={i} className={i === curIdx ? "on" : ""} onClick={() => setActiveIdx(i)}
@@ -563,8 +666,11 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                     ))}
                   </span>
                 )}
-                <span className="gal-count" dir="ltr">{toFa(curIdx + 1)} / {toFa(gallery.length)}</span>
-                <button className="gal-pager-arrow" onClick={() => goRel(1)} aria-label="فایل بعدی"><ChevronLeft size={18} /></button>
+                {isAlbum
+                  ? <span className="gal-count" dir="ltr">{toFa(curIdx + 1)} / {toFa(gallery.length)}</span>
+                  : sibIdx >= 0 && <span className="gal-count">اثر {toFa(sibIdx + 1)} از {toFa(siblings.length)}</span>}
+                <button className="gal-pager-arrow" onClick={() => step(1)} disabled={!canNext}
+                  aria-label={nextInAlbum ? "فایل بعدی" : "اثر بعدی"}><ChevronLeft size={18} /></button>
               </div>
             </>
           )}

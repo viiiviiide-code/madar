@@ -617,6 +617,22 @@ app.put("/api/templates/:id/order", requireAdmin, (req, res) => {
   db.transaction(() => ids.forEach((id, i) => set.run(i + 1, id, tpl.id)))();
   res.json({ ok: true, ids });
 });
+// manual order of the works inside one activity (drag & drop in management mode).
+// body: { ids } — must be exactly this activity's works, in the new order.
+app.put("/api/projects/:id/works-order", requireAdmin, (req, res) => {
+  const p = db.prepare("SELECT id FROM projects WHERE id=?").get(req.params.id);
+  if (!p) return res.status(404).json({ error: "not found" });
+  if (!canSeeProject(req, p.id)) return res.status(403).json({ error: "دسترسی به این فعالیت را نداری" });
+  if (!requireProjectUnlocked(req, res, p.id)) return;
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.map(Number) : null;
+  const own = db.prepare("SELECT id FROM works WHERE project_id=?").all(p.id).map((r) => r.id);
+  if (!ids || ids.length !== own.length || new Set(ids).size !== ids.length || !ids.every((id) => own.includes(id))) {
+    return res.status(400).json({ error: "فهرست آثار با این فعالیت جور نیست؛ صفحه را تازه کنید و دوباره امتحان کنید." });
+  }
+  const set = db.prepare("UPDATE works SET sort_order=? WHERE id=? AND project_id=?");
+  db.transaction(() => ids.forEach((id, i) => set.run(i + 1, id, p.id)))();
+  res.json({ ok: true, ids });
+});
 // lock/unlock — a switch only the archive owner can flip. everyone else keeps
 // full read access and can still duplicate works out of a locked template; they
 // just can't add/edit/delete anything inside it (enforced at each route above).
@@ -767,8 +783,8 @@ app.post("/api/projects/:id/duplicate", requireAdmin, (req, res) => {
 
     const works = db.prepare("SELECT * FROM works WHERE project_id=?").all(src.id);
     const insWork = db.prepare(
-      `INSERT INTO works (project_id,type,title,descr,axis,campaign,event_date,url,featured,created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO works (project_id,type,title,descr,axis,campaign,event_date,url,featured,created_at,sort_order)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
     );
     const insKw = db.prepare("INSERT INTO work_keywords (work_id,text) VALUES (?,?)");
     const insPV = db.prepare("INSERT INTO work_platform_views (work_id,platform_id,views,likes,comments) VALUES (?,?,?,?,?)");
@@ -776,7 +792,7 @@ app.post("/api/projects/:id/duplicate", requireAdmin, (req, res) => {
     const insTv = db.prepare("INSERT INTO tv_broadcasts (work_id,platform_id,date,time) VALUES (?,?,?,?)");
 
     for (const w of works) {
-      const wr = insWork.run(pid, w.type, w.title, w.descr, w.axis, w.campaign, w.event_date, w.url, w.featured, now);
+      const wr = insWork.run(pid, w.type, w.title, w.descr, w.axis, w.campaign, w.event_date, w.url, w.featured, now, w.sort_order ?? null);
       const wid = wr.lastInsertRowid;
       keywordsOf(w.id).forEach((k) => insKw.run(wid, k));
       db.prepare("SELECT platform_id,views,likes,comments FROM work_platform_views WHERE work_id=?").all(w.id)
@@ -845,6 +861,8 @@ app.get("/api/works", (req, res) => {
   }
   else if (sort === "old")   sql += " ORDER BY datetime(w.created_at) ASC";
   else if (sort === "title") sql += " ORDER BY w.title COLLATE NOCASE";
+  // ترتیب دستیِ مدیر؛ آثاری که هنوز جا داده نشده‌اند (تازه‌ها) بالای فهرست، جدیدترین اول
+  else if (sort === "manual") sql += " ORDER BY w.sort_order IS NOT NULL, w.sort_order, datetime(w.created_at) DESC";
   else sql += " ORDER BY datetime(w.created_at) DESC";
 
   let rows = db.prepare(sql).all(...args);
