@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Settings, Menu, X, Sun, Moon, Circle, CalendarRange, Layers,
   Plus, SlidersHorizontal, FolderPlus, ChevronLeft, ChevronDown, LogOut, Star, Trash2, Users, BarChart3,
-  Lock, Unlock, Eye, EyeOff,
+  Lock, Unlock, Eye, EyeOff, RefreshCw,
 } from "lucide-react";
 import { api, auth, setUnauthorizedHandler } from "./api";
 import { formatJalaliMonth, isoToJalali } from "./jalali";
@@ -18,6 +18,7 @@ import { confirmDialog } from "./components/Dialog.jsx";
 import { AppSkeleton } from "./components/States.jsx";
 import UploadQueue from "./components/UploadQueue.jsx";
 import HeaderTitle from "./components/HeaderTitle.jsx";
+import TemplateSync from "./components/TemplateSync.jsx";
 
 // URL <-> view mapping, so refreshing the page (or sharing a link) keeps
 // the user on the same screen instead of always bouncing to "home".
@@ -87,6 +88,8 @@ export default function App() {
   const [types, setTypes] = useState([]);
   const [platforms, setPlatforms] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [syncTpl, setSyncTpl] = useState(null);   // «آپدیت از نسخهٔ اصلی»
+  const [dataRev, setDataRev] = useState(0);      // bumps after a sync so the open page refetches
   const [allProjects, setAllProjects] = useState([]);
   const [view, setView] = useState(() => viewFromLocation());
   const isAdminUser = user?.role === "admin";
@@ -222,6 +225,11 @@ export default function App() {
     await api.setTemplateHidden(t.id, next);
     loadTemplates();
   };
+  // a template copied for a user: its owner (if not locked) or the archive owner pulls the original's changes.
+  // the archive owner also sees it on other users' templates, to connect copies made before this existed
+  const canSyncTpl = (t) => !!admin && (isOwner
+    ? !!t.source_template_id || (t.created_by != null && t.created_by !== user?.id)
+    : !!t.source_template_id && t.created_by === user?.id && !t.locked);
   const delActivityFromSidebar = async (p, e) => {
     e.stopPropagation();
     if (!(await confirmDialog(`فعالیت «${p.title}» حذف شود؟`, { tone: "danger", title: "حذف فعالیت", confirmLabel: "حذف فعالیت" }))) return;
@@ -326,6 +334,13 @@ export default function App() {
                         title={t.hidden ? "نمایش دوباره برای بقیهٔ کاربران" : "پنهان کردن از دید بقیهٔ کاربران (فقط مالک آرشیو می‌بیند)"}
                         onClick={(e) => toggleTemplateHiddenFromSidebar(t, e)}>
                         {t.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                      </button>
+                    )}
+                    {canSyncTpl(t) && (
+                      <button className={`sb-star ${t.source_template_id ? "is-synced" : ""}`}
+                        title={t.source_template_id ? "آپدیت از نسخهٔ اصلی (تغییرات تازهٔ تمپلیت اصلی به این کپی بیاید)" : "وصل کردن این تمپلیت به نسخهٔ اصلی‌اش"}
+                        onClick={(e) => { e.stopPropagation(); setSyncTpl(t); }}>
+                        <RefreshCw size={13} />
                       </button>
                     )}
                     {admin && !(t.locked && !isOwner) && (
@@ -451,9 +466,14 @@ export default function App() {
         </div>
       </aside>
 
+      {syncTpl && (
+        <TemplateSync template={syncTpl} isOwner={isOwner} onClose={() => setSyncTpl(null)}
+          onSynced={() => { loadTemplates(); loadProjects(); setDataRev((x) => x + 1); }} />
+      )}
+
       <div id="main-content" tabIndex={-1}>
       <ErrorBoundary
-        key={view.name + ":" + (view.id || "") + ":" + (view.workId || "") + ":" + (view.tid || "")}
+        key={view.name + ":" + (view.id || "") + ":" + (view.workId || "") + ":" + (view.tid || "") + ":" + dataRev}
         onReset={() => go(viewForMode(mode))}
       >
         {view.name === "home" && (

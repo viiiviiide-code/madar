@@ -168,7 +168,10 @@ addCol("templates", "hide_stats", "INTEGER DEFAULT 0");
 // ordered ones, by start date. only used inside a template; date views stay chronological
 addCol("projects", "sort_order", "INTEGER");
 addCol("works", "sort_order", "INTEGER");
-addCol("templates", "hidden", "INTEGER DEFAULT 0"); // owner-only switch: nobody but archive owners (and explicit grants) sees it // manual order of works inside their activity (NULL = not placed yet → newest first, on top)
+addCol("templates", "hidden", "INTEGER DEFAULT 0"); // owner-only switch: nobody but archive owners (and explicit grants) sees it
+// a template copied for a user stays connected to its original («آپدیت از نسخهٔ اصلی», see tplsync.js)
+addCol("templates", "source_template_id", "INTEGER");
+addCol("templates", "synced_at", "TEXT");
 addCol("projects", "logo_url", "TEXT"); // optional transparent PNG shown instead of the activity's title
 addCol("users", "owner", "INTEGER DEFAULT 0"); // "archive owner" — the only account that can touch a locked template
 addCol("works", "copied_from_work_id", "INTEGER"); // set when a work was created via "copy to another activity" —

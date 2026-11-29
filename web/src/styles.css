@@ -3461,3 +3461,28 @@ select{cursor:pointer}
 .sb-hidden-badge{color:var(--coral);flex-shrink:0}
 .sb-star.is-hidden{color:var(--coral)}
 .sb-tpl-row:has(.sb-hidden-badge) .sb-tpl-main .sb-title{opacity:.7}
+
+/* آپدیت کپیِ تمپلیت از نسخهٔ اصلی */
+.sb-star.is-synced{color:var(--gold)}
+.ts-card{max-width:560px}
+.ts-src{font-size:14px;color:var(--ink);margin:2px 0 10px;line-height:1.9}
+.ts-loading{display:flex;align-items:center;gap:8px}
+.ts-sum{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ts-sum li{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:5px 10px;border-radius:8px;
+  background:var(--panel-2,rgba(127,127,127,.08));border:1px solid var(--line);color:var(--ink)}
+.ts-sum li b{font-weight:700}
+.ts-sum .ts-add svg{color:#3fae6a}
+.ts-sum .ts-upd svg{color:var(--gold)}
+.ts-sum .ts-del svg{color:var(--coral)}
+.ts-acts{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.ts-act{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line)}
+.ts-act:last-child{border-bottom:0}
+.ts-act-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:600}
+.ts-act-bits{flex-shrink:0;color:var(--muted);font-size:12px}
+.ts-kept{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;line-height:1.8;color:var(--ink);margin:0 0 6px}
+.ts-kept svg{color:var(--gold);flex-shrink:0;margin-top:4px}
+.ts-note{margin-top:2px}
+.spin{animation:ts-spin 1s linear infinite}
+@keyframes ts-spin{to{transform:rotate(360deg)}}
+@media(max-width:560px){.ts-act{flex-direction:column;gap:2px}.ts-act-bits{flex-shrink:1}}
+.ts-when{display:block;margin-top:2px}

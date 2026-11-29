@@ -60,6 +60,9 @@ export const api = {
     send("PUT")("/api/account/password", { currentPassword, newPassword }),
 
   users: () => get("/api/users"),
+  templateSyncPreview: (templateId) => get(`/api/templates/${templateId}/sync`),
+  templateSyncApply: (templateId) => send("POST")(`/api/templates/${templateId}/sync`, {}),
+  linkTemplateSource: (templateId, sourceId) => send("POST")(`/api/templates/${templateId}/link-source`, { source_id: sourceId }),
   setTemplateHidden: (templateId, hidden) => send("PUT")(`/api/templates/${templateId}/hidden`, { hidden: hidden ? 1 : 0 }),
   copyTemplateToUser: (templateId, userId, label) => send("POST")(`/api/templates/${templateId}/copy-to-user`, { user_id: userId, label }),
   addUser: (username, password, role, owner) => send("POST")("/api/users", { username, password, role, owner: !!owner }),

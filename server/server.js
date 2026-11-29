@@ -664,12 +664,8 @@ app.put("/api/projects/:id/works-order", requireAdmin, (req, res) => {
    شبکه‌ها، پخش تلویزیونی)، ترتیب‌ها، لوگو، تیزر و عنوان هدر. کپی قفل نیست و کاربر آزادانه ویرایشش می‌کند؛
    تمپلیت اصلی دست نمی‌خورد. فایل‌ها کپی نمی‌شوند (همان آدرس‌ها) پس فضای دیسک اضافه نمی‌گیرد.
    ردیف‌ها با همهٔ ستون‌های فعلی جدول کپی می‌شوند (از PRAGMA)، پس ستون‌های بعدی هم خودکار همراه می‌آیند. */
-const columnsOf = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-function copyRow(table, row, overrides) {
-  const cols = columnsOf(table).filter((c) => c !== "id");
-  const vals = cols.map((c) => (c in overrides ? overrides[c] : row[c]));
-  return db.prepare(`INSERT INTO ${table} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`).run(...vals).lastInsertRowid;
-}
+// the copy stays connected to its original, so «آپدیت از نسخهٔ اصلی» can bring later changes over — see tplsync.js
+const tsync = require("./tplsync").create(db, { firstDisplayableMediaUrl });
 app.post("/api/templates/:id/copy-to-user", requireOwner, (req, res) => {
   const src = db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id);
   if (!src) return res.status(404).json({ error: "تمپلیت پیدا نشد" });
@@ -680,23 +676,7 @@ app.post("/api/templates/:id/copy-to-user", requireOwner, (req, res) => {
 
   const result = db.transaction(() => {
     const maxOrder = db.prepare("SELECT COALESCE(MAX(sort_order),0) m FROM templates").get().m;
-    const tid = copyRow("templates", src, { label, created_at: now, created_by: user.id, locked: 0, sort_order: maxOrder + 1 });
-    let acts = 0, works = 0;
-    const projects = db.prepare("SELECT * FROM projects WHERE template_id=? ORDER BY sort_order IS NULL, sort_order, id").all(src.id);
-    for (const p of projects) {
-      const pid = copyRow("projects", p, { template_id: tid, created_at: now, created_by: user.id });
-      acts++;
-      db.prepare("SELECT * FROM stats WHERE project_id=? ORDER BY sort_order, id").all(p.id)
-        .forEach((s) => copyRow("stats", s, { project_id: pid }));
-      for (const w of db.prepare("SELECT * FROM works WHERE project_id=? ORDER BY id").all(p.id)) {
-        // an independent copy: no share link and no engagement link back to the original
-        const wid = copyRow("works", w, { project_id: pid, share_token: null, copied_from_work_id: null });
-        works++;
-        for (const t of ["work_keywords", "work_media", "work_platform_views", "tv_broadcasts"]) {
-          db.prepare(`SELECT * FROM ${t} WHERE work_id=? ORDER BY id`).all(w.id).forEach((r) => copyRow(t, r, { work_id: wid }));
-        }
-      }
-    }
+    const { id: tid, activities: acts, works } = tsync.copyTemplate(src, { label, userId: user.id, sortOrder: maxOrder + 1 });
     // the user must be able to see it: admins see what they created; a user who already has an access
     // list (restricted) gets this template added to it. Someone who sees everything needs nothing —
     // adding a first permission row would restrict them to just this one template.
@@ -707,6 +687,40 @@ app.post("/api/templates/:id/copy-to-user", requireOwner, (req, res) => {
     return { id: tid, label, activities: acts, works, granted: hasPerms };
   })();
   res.json({ ...result, user: { id: user.id, username: user.username } });
+});
+
+/* «آپدیت از نسخهٔ اصلی»: GET = پیش‌نمایش تغییرات (هیچ چیز ذخیره نمی‌شود)، POST = اعمال.
+   مالک آرشیو، یا خودِ صاحب کپی (اگر قفل نباشد). */
+function canSyncTemplate(req, t) {
+  if (isOwnerReq(req)) return true;
+  return !!(req.user && req.user.role === "admin" && t.created_by === req.user.id && !t.locked);
+}
+function syncRoute(apply) {
+  return (req, res) => {
+    const t = db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id);
+    if (!t) return res.status(404).json({ error: "تمپلیت پیدا نشد" });
+    if (!canSyncTemplate(req, t)) return res.status(403).json({ error: "اجازهٔ آپدیت این تمپلیت را نداری" });
+    const r = tsync.sync(t.id, { apply });
+    if (!r.linked) {
+      // not connected (made before this feature, or its original was deleted) — the owner can connect it
+      const candidates = isOwnerReq(req)
+        ? db.prepare("SELECT id, label, locked, hidden FROM templates WHERE id<>? ORDER BY sort_order, id").all(t.id)
+        : [];
+      return res.json({ linked: false, candidates });
+    }
+    res.json(r);
+  };
+}
+app.get("/api/templates/:id/sync", requireAdmin, syncRoute(false));
+app.post("/api/templates/:id/sync", requireAdmin, syncRoute(true));
+// connect an existing copy to its original (only the owner): items are paired by title and file addresses
+app.post("/api/templates/:id/link-source", requireOwner, (req, res) => {
+  const t = db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id);
+  const src = db.prepare("SELECT * FROM templates WHERE id=?").get(req.body && req.body.source_id);
+  if (!t || !src) return res.status(404).json({ error: "تمپلیت پیدا نشد" });
+  if (t.id === src.id) return res.status(400).json({ error: "یک تمپلیت نمی‌تواند نسخهٔ اصلیِ خودش باشد" });
+  const m = tsync.linkExisting(t.id, src.id);
+  res.json({ ...m, ...tsync.sync(t.id, { apply: false }) });
 });
 
 // hide/unhide — only the archive owner. A hidden template is seen by owners only (plus explicit grants).
@@ -734,6 +748,7 @@ app.delete("/api/templates/:id", requireAdmin, (req, res) => {
     return res.status(403).json({ error: "این تمپلیت قفل شده — فقط مالک آرشیو می‌تواند حذفش کند." });
   }
   db.prepare("UPDATE projects SET template_id=NULL WHERE template_id=?").run(req.params.id);
+  db.prepare("DELETE FROM template_sync_links WHERE copy_template_id=?").run(req.params.id);
   db.prepare("DELETE FROM templates WHERE id=?").run(req.params.id);
   res.json({ ok: true });
 });
