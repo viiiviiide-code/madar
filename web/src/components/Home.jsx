@@ -293,7 +293,7 @@ export default function Home({
       )}
 
       {admin && isOwner && homeTool === "users" && (
-        <UserManagement templates={templates} isOwner={isOwner} onClose={() => setHomeTool(null)} />
+        <UserManagement templates={templates} isOwner={isOwner} onClose={() => setHomeTool(null)} onTemplatesChanged={reloadTemplates} />
       )}
 
       {/* node editor */}

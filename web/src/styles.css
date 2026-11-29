@@ -3450,3 +3450,14 @@ select{cursor:pointer}
 }
 .sb-tpl-main .sb-badge,.sb-tpl-main .sb-lock-badge{flex-shrink:0}
 .sb-tpl-row .sb-star{width:26px;height:26px}
+
+/* کپی تمپلیت برای کاربر */
+.um-copy{max-width:520px}
+.um-copy .dp-lbl{font-size:12.5px;color:var(--muted);margin-top:4px}
+.um-copy-ok{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.9;color:var(--ink)}
+.um-copy-ok svg{color:var(--gold);flex-shrink:0;margin-top:5px}
+
+/* تمپلیت پنهان (فقط مالک آرشیو می‌بیند) */
+.sb-hidden-badge{color:var(--coral);flex-shrink:0}
+.sb-star.is-hidden{color:var(--coral)}
+.sb-tpl-row:has(.sb-hidden-badge) .sb-tpl-main .sb-title{opacity:.7}

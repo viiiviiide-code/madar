@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { X, Plus, Trash2, UserPlus, Shield, Eye, Edit3, Layers, Circle, ChevronDown, KeyRound, Lock } from "lucide-react";
+import { createPortal } from "react-dom";
+import { X, Plus, Trash2, UserPlus, Shield, Eye, Edit3, Layers, Circle, ChevronDown, KeyRound, Lock, Copy, Check } from "lucide-react";
+import { toFa } from "../jalali";
 import { api } from "../api";
 import { confirmDialog, alertDialog } from "./Dialog.jsx";
 
-export default function UserManagement({ templates, isOwner = false, onClose }) {
+export default function UserManagement({ templates, isOwner = false, onClose, onTemplatesChanged }) {
   const [users, setUsers] = useState(null);
   const [projects, setProjects] = useState([]);
   const [newUser, setNewUser] = useState({ username: "", password: "", role: "viewer", owner: false });
@@ -17,6 +19,29 @@ export default function UserManagement({ templates, isOwner = false, onClose }) 
   const [grantMode, setGrantMode] = useState({});      // { [userId]: "template" | "activity" }
   const [grantTplForActivity, setGrantTplForActivity] = useState({}); // { [userId]: templateId | "" } — filter for activity picker
   const [grantProjId, setGrantProjId] = useState({}); // { [userId]: projectId | "" }
+  // «کپی تمپلیت برای این کاربر»
+  const [copyTarget, setCopyTarget] = useState(null);  // user
+  const [copyTplId, setCopyTplId] = useState("");
+  const [copyLabel, setCopyLabel] = useState("");
+  const [copyBusy, setCopyBusy] = useState(false);
+  const [copyErr, setCopyErr] = useState("");
+  const [copyDone, setCopyDone] = useState(null);      // نتیجهٔ آخرین کپی
+  const openCopy = (u) => { setCopyTarget(u); setCopyTplId(""); setCopyLabel(""); setCopyErr(""); setCopyDone(null); };
+  const doCopy = async () => {
+    if (!copyTarget || !copyTplId) return;
+    setCopyBusy(true); setCopyErr("");
+    try {
+      const r = await api.copyTemplateToUser(copyTplId, copyTarget.id, copyLabel.trim());
+      if (r && r.error) throw new Error(r.error);
+      setCopyDone(r);
+      reload();
+      onTemplatesChanged?.();
+    } catch (e) {
+      setCopyErr(e?.message || "کپی انجام نشد");
+    } finally {
+      setCopyBusy(false);
+    }
+  };
 
   const reload = () => api.users().then((u) => setUsers(Array.isArray(u) ? u : [])).catch(() => setUsers([]));
 
@@ -165,6 +190,11 @@ export default function UserManagement({ templates, isOwner = false, onClose }) 
                     <ChevronDown size={14} className={`sb-chevron ${open ? "open" : ""}`} />
                   </button>
                 )}
+                {isOwner && (
+                  <button className="mini" title="کپی یک تمپلیت کامل برای این کاربر" onClick={() => openCopy(u)}>
+                    <Copy size={13} />
+                  </button>
+                )}
                 <button className="mini" title="تغییر رمز عبور"
                   onClick={() => { setPwTarget(u); setPwVal(""); setPwErr(""); }}>
                   <KeyRound size={13} />
@@ -243,7 +273,64 @@ export default function UserManagement({ templates, isOwner = false, onClose }) 
         })}
       </div>
 
-      {pwTarget && (
+      {copyTarget && createPortal((
+        <div className="modal-overlay" onClick={() => !copyBusy && setCopyTarget(null)}>
+          <div className="modal-card um-copy" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="کپی تمپلیت برای کاربر">
+            <div className="tp-head">
+              <h3><Copy size={16} /> کپی تمپلیت برای «{copyTarget.username}»</h3>
+              <button className="x-btn" onClick={() => setCopyTarget(null)} disabled={copyBusy} title="بستن"><X size={18} /></button>
+            </div>
+            {copyDone ? (
+              <>
+                <p className="um-copy-ok">
+                  <Check size={16} /> تمپلیت «{copyDone.label}» با {toFa(copyDone.activities)} فعالیت و {toFa(copyDone.works)} اثر
+                  برای «{copyTarget.username}» ساخته شد.
+                </p>
+                <p className="muted-sm">
+                  این کپی مال همین کاربر است و می‌تواند آزادانه ویرایشش کند؛ تمپلیت اصلی دست نخورده است.
+                  {copyDone.granted ? " دسترسی به آن هم به فهرست دسترسی‌های کاربر اضافه شد." : ""}
+                </p>
+                <div className="dp-actions">
+                  <button className="btn ghost sm" onClick={() => { setCopyDone(null); setCopyTplId(""); setCopyLabel(""); }}>کپی یک تمپلیت دیگر</button>
+                  <button className="btn gold sm" onClick={() => setCopyTarget(null)}>بستن</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="muted-sm">
+                  یک تمپلیت جدید به نام این کاربر ساخته می‌شود، با همهٔ فعالیت‌ها، آثار، آمار، ترتیب‌ها، لوگوها و تیزرها.
+                  کپی قفل نیست و کاربر آزادانه ویرایشش می‌کند؛ تمپلیت اصلی (حتی اگر قفل باشد) دست نمی‌خورد.
+                  فایل‌های ویدئو و عکس دوباره ذخیره نمی‌شوند، پس فضای اضافه نمی‌گیرد.
+                </p>
+                <label className="dp-lbl">کدام تمپلیت؟</label>
+                <select className="full-select" value={copyTplId} disabled={copyBusy}
+                  onChange={(e) => {
+                    setCopyTplId(e.target.value);
+                    const t = templates.find((x) => String(x.id) === e.target.value);
+                    setCopyLabel(t ? t.label : "");
+                  }}>
+                  <option value="">— یک تمپلیت انتخاب کن —</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>{t.label}{t.locked ? " (قفل)" : ""} — {toFa(t.count ?? 0)} فعالیت</option>
+                  ))}
+                </select>
+                <label className="dp-lbl">نام تمپلیت جدید</label>
+                <input className="full-select" value={copyLabel} disabled={copyBusy || !copyTplId}
+                  onChange={(e) => setCopyLabel(e.target.value)} placeholder="همان نام تمپلیت اصلی" />
+                {copyErr && <p className="ro-err">{copyErr}</p>}
+                <div className="dp-actions">
+                  <button className="btn ghost sm" onClick={() => setCopyTarget(null)} disabled={copyBusy}>انصراف</button>
+                  <button className="btn gold sm" onClick={doCopy} disabled={!copyTplId || copyBusy}>
+                    <Copy size={14} /> {copyBusy ? "در حال کپی…" : "کپی برای این کاربر"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ), document.body)}
+
+      {pwTarget && createPortal((
         <div className="modal-overlay" onClick={() => setPwTarget(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="tp-head">
@@ -264,7 +351,7 @@ export default function UserManagement({ templates, isOwner = false, onClose }) 
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </div>
   );
 }

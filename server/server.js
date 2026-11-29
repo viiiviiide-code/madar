@@ -275,11 +275,22 @@ app.get("/api/thumb", async (req, res) => {
 // An admin who ISN'T the archive owner is now scoped the same way, except they
 // additionally auto-see anything locked plus anything they made themselves —
 // see autoVisible*() below — without needing any explicit grant.
+// «پنهان» (فقط مالک آرشیو روشن/خاموش می‌کند): تمپلیتی که جز مالک‌ها هیچ‌کس نمی‌بیند — نه ادمین‌های دیگر،
+// نه کاربرانی که «همه‌چیز» را می‌بینند. فقط دسترسیِ صریحی که مالک در «مدیریت کاربران» داده باشد مستثناست.
+const hiddenTemplateIds = () => new Set(db.prepare("SELECT id FROM templates WHERE hidden=1").all().map((r) => r.id));
+const isOwnerUser = (user) => !!(user && user.role === "admin" && user.owner);
+// «دسترسی کامل» به معنای قبلی: مالک، یا کاربر نمایش/ویرایشگری که هیچ ردیف دسترسی ندارد
+function hasFullAccess(user) {
+  if (!user) return false;
+  if (user.role === "admin") return !!user.owner;
+  return db.prepare("SELECT COUNT(*) c FROM user_permissions WHERE user_id=?").get(user.id).c === 0;
+}
 function isRestricted(user) {
   if (!user) return true;
-  if (user.role === "admin") return !user.owner;
-  const c = db.prepare("SELECT COUNT(*) c FROM user_permissions WHERE user_id=?").get(user.id).c;
-  return c > 0;
+  if (isOwnerUser(user)) return false;
+  // someone who sees everything is restricted only while there is something hidden from them
+  if (hasFullAccess(user)) return hiddenTemplateIds().size > 0;
+  return true;
 }
 function permittedProjectIds(userId) {
   const rows = db.prepare("SELECT template_id, project_id FROM user_permissions WHERE user_id=?").all(userId);
@@ -309,7 +320,7 @@ function permittedTemplateIds(userId) {
 // admin's own templates from leaking into another admin's view: each one auto-sees
 // just the shared locked archive(s) plus their own, nothing else.
 function autoVisibleTemplateIds(user) {
-  const ids = new Set(db.prepare("SELECT id FROM templates WHERE locked=1").all().map((r) => r.id));
+  const ids = new Set(db.prepare("SELECT id FROM templates WHERE locked=1 AND COALESCE(hidden,0)=0").all().map((r) => r.id));
   if (user && user.role === "admin") {
     db.prepare("SELECT id FROM templates WHERE created_by=?").all(user.id).forEach((r) => ids.add(r.id));
   }
@@ -317,7 +328,7 @@ function autoVisibleTemplateIds(user) {
 }
 function autoVisibleProjectIds(user) {
   const ids = new Set(
-    db.prepare(`SELECT p.id AS id FROM projects p JOIN templates t ON t.id=p.template_id WHERE t.locked=1`)
+    db.prepare(`SELECT p.id AS id FROM projects p JOIN templates t ON t.id=p.template_id WHERE t.locked=1 AND COALESCE(t.hidden,0)=0`)
       .all().map((r) => r.id)
   );
   if (user && user.role === "admin") {
@@ -328,10 +339,25 @@ function autoVisibleProjectIds(user) {
   return ids;
 }
 function visibleTemplateIdSet(user) {
-  return new Set([...autoVisibleTemplateIds(user), ...permittedTemplateIds(user.id)]);
+  const hidden = hiddenTemplateIds();
+  const permitted = permittedTemplateIds(user.id);
+  // everything that isn't hidden (for someone with full access) or the usual auto set — hidden ones
+  // drop out of both; an explicit grant brings a hidden template back
+  const base = hasFullAccess(user)
+    ? db.prepare("SELECT id FROM templates").all().map((r) => r.id)
+    : [...autoVisibleTemplateIds(user)];
+  return new Set([...base.filter((id) => !hidden.has(id)), ...permitted]);
 }
 function visibleProjectIdSet(user) {
-  return new Set([...autoVisibleProjectIds(user), ...permittedProjectIds(user.id)]);
+  const hidden = hiddenTemplateIds();
+  const inHidden = (pid) => {
+    const r = db.prepare("SELECT template_id FROM projects WHERE id=?").get(pid);
+    return !!(r && r.template_id && hidden.has(r.template_id));
+  };
+  const base = hasFullAccess(user)
+    ? db.prepare("SELECT id, template_id FROM projects").all().filter((p) => !(p.template_id && hidden.has(p.template_id))).map((p) => p.id)
+    : [...autoVisibleProjectIds(user)].filter((pid) => !hidden.size || !inHidden(pid));
+  return new Set([...base, ...permittedProjectIds(user.id)]);
 }
 function canSeeTemplate(req, templateId) {
   if (!isRestricted(req.user)) return true;
@@ -633,6 +659,64 @@ app.put("/api/projects/:id/works-order", requireAdmin, (req, res) => {
   db.transaction(() => ids.forEach((id, i) => set.run(i + 1, id, p.id)))();
   res.json({ ok: true, ids });
 });
+/* ---------- کپی کامل یک تمپلیت برای یک کاربر (فقط مالک آرشیو) ----------
+   تمپلیت جدیدی به نام همان کاربر ساخته می‌شود با همهٔ فعالیت‌ها، آمار، آثار (کلیدواژه، فایل‌ها، آمار
+   شبکه‌ها، پخش تلویزیونی)، ترتیب‌ها، لوگو، تیزر و عنوان هدر. کپی قفل نیست و کاربر آزادانه ویرایشش می‌کند؛
+   تمپلیت اصلی دست نمی‌خورد. فایل‌ها کپی نمی‌شوند (همان آدرس‌ها) پس فضای دیسک اضافه نمی‌گیرد.
+   ردیف‌ها با همهٔ ستون‌های فعلی جدول کپی می‌شوند (از PRAGMA)، پس ستون‌های بعدی هم خودکار همراه می‌آیند. */
+const columnsOf = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+function copyRow(table, row, overrides) {
+  const cols = columnsOf(table).filter((c) => c !== "id");
+  const vals = cols.map((c) => (c in overrides ? overrides[c] : row[c]));
+  return db.prepare(`INSERT INTO ${table} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`).run(...vals).lastInsertRowid;
+}
+app.post("/api/templates/:id/copy-to-user", requireOwner, (req, res) => {
+  const src = db.prepare("SELECT * FROM templates WHERE id=?").get(req.params.id);
+  if (!src) return res.status(404).json({ error: "تمپلیت پیدا نشد" });
+  const user = db.prepare("SELECT id, username, role FROM users WHERE id=?").get(req.body && req.body.user_id);
+  if (!user) return res.status(400).json({ error: "کاربر مقصد پیدا نشد" });
+  const label = String((req.body && req.body.label) || "").trim() || src.label;
+  const now = new Date().toISOString();
+
+  const result = db.transaction(() => {
+    const maxOrder = db.prepare("SELECT COALESCE(MAX(sort_order),0) m FROM templates").get().m;
+    const tid = copyRow("templates", src, { label, created_at: now, created_by: user.id, locked: 0, sort_order: maxOrder + 1 });
+    let acts = 0, works = 0;
+    const projects = db.prepare("SELECT * FROM projects WHERE template_id=? ORDER BY sort_order IS NULL, sort_order, id").all(src.id);
+    for (const p of projects) {
+      const pid = copyRow("projects", p, { template_id: tid, created_at: now, created_by: user.id });
+      acts++;
+      db.prepare("SELECT * FROM stats WHERE project_id=? ORDER BY sort_order, id").all(p.id)
+        .forEach((s) => copyRow("stats", s, { project_id: pid }));
+      for (const w of db.prepare("SELECT * FROM works WHERE project_id=? ORDER BY id").all(p.id)) {
+        // an independent copy: no share link and no engagement link back to the original
+        const wid = copyRow("works", w, { project_id: pid, share_token: null, copied_from_work_id: null });
+        works++;
+        for (const t of ["work_keywords", "work_media", "work_platform_views", "tv_broadcasts"]) {
+          db.prepare(`SELECT * FROM ${t} WHERE work_id=? ORDER BY id`).all(w.id).forEach((r) => copyRow(t, r, { work_id: wid }));
+        }
+      }
+    }
+    // the user must be able to see it: admins see what they created; a user who already has an access
+    // list (restricted) gets this template added to it. Someone who sees everything needs nothing —
+    // adding a first permission row would restrict them to just this one template.
+    const hasPerms = db.prepare("SELECT COUNT(*) c FROM user_permissions WHERE user_id=?").get(user.id).c > 0;
+    if (hasPerms) {
+      db.prepare("INSERT INTO user_permissions (user_id,template_id,project_id,created_at) VALUES (?,?,NULL,?)").run(user.id, tid, now);
+    }
+    return { id: tid, label, activities: acts, works, granted: hasPerms };
+  })();
+  res.json({ ...result, user: { id: user.id, username: user.username } });
+});
+
+// hide/unhide — only the archive owner. A hidden template is seen by owners only (plus explicit grants).
+app.put("/api/templates/:id/hidden", requireOwner, (req, res) => {
+  const cur = db.prepare("SELECT id FROM templates WHERE id=?").get(req.params.id);
+  if (!cur) return res.status(404).json({ error: "not found" });
+  db.prepare("UPDATE templates SET hidden=? WHERE id=?").run(req.body && req.body.hidden ? 1 : 0, cur.id);
+  res.json(db.prepare("SELECT * FROM templates WHERE id=?").get(cur.id));
+});
+
 // lock/unlock — a switch only the archive owner can flip. everyone else keeps
 // full read access and can still duplicate works out of a locked template; they
 // just can't add/edit/delete anything inside it (enforced at each route above).

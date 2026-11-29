@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Settings, Menu, X, Sun, Moon, Circle, CalendarRange, Layers,
   Plus, SlidersHorizontal, FolderPlus, ChevronLeft, ChevronDown, LogOut, Star, Trash2, Users, BarChart3,
-  Lock, Unlock,
+  Lock, Unlock, Eye, EyeOff,
 } from "lucide-react";
 import { api, auth, setUnauthorizedHandler } from "./api";
 import { formatJalaliMonth, isoToJalali } from "./jalali";
@@ -214,6 +214,14 @@ export default function App() {
     await api.toggleTemplateLock(t.id, next);
     loadTemplates();
   };
+  // owner only: hide a template from everyone else (other admins and "sees everything" users)
+  const toggleTemplateHiddenFromSidebar = async (t, e) => {
+    e.stopPropagation();
+    const next = !t.hidden;
+    if (next && !(await confirmDialog(`تمپلیت «${t.label}» از دید بقیهٔ کاربران پنهان شود؟ بعد از این فقط مالک آرشیو آن را می‌بیند (و کسانی که در «مدیریت کاربران» صریحاً به آن دسترسی گرفته‌اند).`, { title: "پنهان کردن تمپلیت", confirmLabel: "پنهان شود" }))) return;
+    await api.setTemplateHidden(t.id, next);
+    loadTemplates();
+  };
   const delActivityFromSidebar = async (p, e) => {
     e.stopPropagation();
     if (!(await confirmDialog(`فعالیت «${p.title}» حذف شود؟`, { tone: "danger", title: "حذف فعالیت", confirmLabel: "حذف فعالیت" }))) return;
@@ -295,6 +303,7 @@ export default function App() {
                       <Layers size={16} className="sb-ic" />
                       <span className="sb-title">{t.label}</span>
                       {!!t.locked && <Lock size={12} className="sb-lock-badge" title="این تمپلیت قفل است" />}
+                      {!!t.hidden && <EyeOff size={12} className="sb-hidden-badge" title="از دید بقیهٔ کاربران پنهان است" />}
                       <span className="sb-badge">{t.count ?? 0}</span>
                     </button>
                     <span className="sb-star" title="آثار شاخص این تمپلیت"
@@ -310,6 +319,13 @@ export default function App() {
                         title={t.locked ? "باز کردن قفل این تمپلیت" : "قفل کردن این تمپلیت (فقط تو می‌توانی ویرایش/حذف کنی)"}
                         onClick={(e) => toggleTemplateLockFromSidebar(t, e)}>
                         {t.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                      </button>
+                    )}
+                    {isOwner && (
+                      <button className={`sb-star ${t.hidden ? "is-hidden" : ""}`}
+                        title={t.hidden ? "نمایش دوباره برای بقیهٔ کاربران" : "پنهان کردن از دید بقیهٔ کاربران (فقط مالک آرشیو می‌بیند)"}
+                        onClick={(e) => toggleTemplateHiddenFromSidebar(t, e)}>
+                        {t.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
                       </button>
                     )}
                     {admin && !(t.locked && !isOwner) && (

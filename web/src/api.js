@@ -60,6 +60,8 @@ export const api = {
     send("PUT")("/api/account/password", { currentPassword, newPassword }),
 
   users: () => get("/api/users"),
+  setTemplateHidden: (templateId, hidden) => send("PUT")(`/api/templates/${templateId}/hidden`, { hidden: hidden ? 1 : 0 }),
+  copyTemplateToUser: (templateId, userId, label) => send("POST")(`/api/templates/${templateId}/copy-to-user`, { user_id: userId, label }),
   addUser: (username, password, role, owner) => send("POST")("/api/users", { username, password, role, owner: !!owner }),
   updateUser: (id, patch) => send("PUT")("/api/users/" + id, patch),
   delUser: (id) => del("/api/users/" + id),
