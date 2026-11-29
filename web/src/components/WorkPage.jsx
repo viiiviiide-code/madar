@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, ChevronLeft, ChevronDown, Maximize2, Eye, EyeOff, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
+import { Clapperboard, ChevronRight, ChevronLeft, ChevronDown, Maximize2, Eye, EyeOff, Plus, X, Save, Check, Trash2, Star, Link2, Music, Camera, Heart, MessageCircle, Edit3, FolderInput, Share2, Download, Lock } from "lucide-react";
 import { api } from "../api";
 import { formatJalali, toFa, jalaliToISO } from "../jalali";
 import JalaliInput from "./JalaliInput.jsx";
@@ -472,6 +472,22 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
     } catch (e) { flashShare("دانلود ناموفق بود."); }
   };
 
+  // مدیریت: ویدئوی همین اثر تیزر هدر فعالیت شود (فایل فعلی آلبوم اگر ویدئوست، وگرنه اولین ویدئو)
+  const teaserUrl = () => {
+    if (item && item.kind === "video") return item.url;
+    return primaryVideoUrl();
+  };
+  const makeTeaser = async () => {
+    const url = teaserUrl();
+    if (!url) return;
+    try {
+      await api.updateProject(projectId, { teaser_url: url });
+      flashShare("تیزر فعالیت شد ✓");
+    } catch (e) {
+      flashShare("ذخیره نشد؛ دوباره امتحان کنید.");
+    }
+  };
+
   const sharePageLink = async () => {
     setShareBusy(true);
     try {
@@ -791,6 +807,12 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                 title={draft.hide_stats ? "آمار این اثر دوباره نمایش داده شود" : "آمار (بازدید/لایک/کامنت) این اثر برای بازدیدکننده‌ها مخفی شود"}
                 onClick={() => setDraft({ ...draft, hide_stats: draft.hide_stats ? 0 : 1 })}>
                 <EyeOff size={15} /> {draft.hide_stats ? "آمار مخفی است" : "مخفی کردن آمار"}
+              </button>
+            )}
+            {canManage && primaryVideoUrl() && (
+              <button className="card-star teaser-pick" onClick={makeTeaser}
+                title="همین ویدئو تیزر بالای صفحهٔ فعالیت شود">
+                <Clapperboard size={15} /> تیزر فعالیت شود
               </button>
             )}
             {!canManage && work.featured ? <span className="featured-badge"><Star size={13} fill="currentColor" /> اثر شاخص</span> : null}

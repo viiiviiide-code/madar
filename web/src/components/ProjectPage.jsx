@@ -4,7 +4,7 @@ import {
   ChevronRight, Plus, Trash2, MoveRight, MoveLeft, Search, ArrowUpDown,
   Upload, Play, Maximize2, Minimize2, LayoutGrid, List as ListIcon, Eye, EyeOff, RefreshCw, X,
   RotateCcw, Volume2, VolumeX, Film, Info, Star, Copy, Link2, Camera, Save, Edit3, FolderInput, Lock, CheckSquare,
-  SearchX, FolderOpen, ListOrdered,
+  SearchX, FolderOpen, ListOrdered, Clapperboard,
 } from "lucide-react";
 import { PageSkeleton, EmptyState } from "./States.jsx";
 import { LazyMount, useChunked, heroDelayMs, ThumbImg } from "./Lazy.jsx";
@@ -18,6 +18,7 @@ import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, c
 import BatchUpload, { batchCount } from "./BatchUpload.jsx";
 import ActTitle from "./ActTitle.jsx";
 import ReorderActivities from "./ReorderActivities.jsx";
+import TeaserPicker from "./TeaserPicker.jsx";
 
 /* remembers the works-list view (filters + grid/list mode) and which work was last
    opened, per activity, so coming back from a work's page restores exactly where the
@@ -69,6 +70,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   // پیش‌فرض: ترتیب دستیِ مدیر (اگر ترتیبی نچیده باشد، همان «جدیدترین» است)
   const [sort,    setSort]    = useState(savedView?.sort || "manual");
   const [reorderList, setReorderList] = useState(null);   // آثار برای پنجرهٔ «ترتیب آثار»
+  const [teaserPick, setTeaserPick] = useState(false);    // پنجرهٔ «انتخاب تیزر از آثار»
   const [featuredOnly, setFeaturedOnly] = useState(savedView?.featuredOnly || false);
   const [viewMode,setViewMode]= useState(savedView?.viewMode || "list");
   // «نمایش همه»ی ردیف‌ها (مثلاً همهٔ ویدئوها) هم با برگشت از صفحهٔ اثر حفظ شود
@@ -439,9 +441,14 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
             <div className="studio-empty" style={{ background: gradFor(project.id) }}>
               <Film size={46} strokeWidth={1.2} />
               {admin && teaserPct === null && (
-                <button className="btn light sm" onClick={() => teaserRef.current?.click()}>
-                  <Upload size={15} /> بارگذاری تیزر
-                </button>
+                <div className="studio-empty-actions">
+                  <button className="btn light sm" onClick={() => teaserRef.current?.click()}>
+                    <Upload size={15} /> بارگذاری تیزر
+                  </button>
+                  <button className="btn light sm" onClick={() => setTeaserPick(true)}>
+                    <Clapperboard size={15} /> انتخاب از آثار
+                  </button>
+                </div>
               )}
               {admin && teaserPct !== null && (
                 <div className="teaser-upload-progress">
@@ -483,8 +490,13 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                 {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
               </button>
               {admin && (
-                <button className="ic-btn" title="تغییر تیزر" onClick={() => teaserRef.current?.click()}>
+                <button className="ic-btn" title="تغییر تیزر (بارگذاری فایل)" onClick={() => teaserRef.current?.click()}>
                   {teaserPct !== null ? <span className="teaser-pct-badge">{toFa(teaserPct)}٪</span> : <RefreshCw size={16} />}
+                </button>
+              )}
+              {admin && (
+                <button className="ic-btn" title="انتخاب تیزر از آثار همین فعالیت" onClick={() => setTeaserPick(true)}>
+                  <Clapperboard size={16} />
                 </button>
               )}
               <button className="ic-btn" title={isFs ? "خروج از تمام‌صفحه" : "تمام‌صفحه"} onClick={goFullscreen}>
@@ -495,6 +507,11 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
         </div>
         <input ref={teaserRef} type="file" accept="video/*" hidden onChange={onTeaser} />
       </section>
+      {teaserPick && (
+        <TeaserPicker projectId={project.id} current={project.teaser_url}
+          onPicked={(url) => { setTeaserPick(false); setProject((p) => ({ ...p, teaser_url: url })); loadProject(); }}
+          onClose={() => setTeaserPick(false)} />
+      )}
 
       {/* ---- stats — centered ----
            people who can't edit them only see stats that have a value; with none,
@@ -966,7 +983,7 @@ function captureFrame(url) {
 }
 
 /* کاور ویدئو: بندانگشتی سرور (۱۱ کیلوبایت) به‌جای باز کردن خود ویدئو؛ فقط اگر نبود، فریم‌گیری مرورگر */
-function VideoCover({ url, className }) {
+export function VideoCover({ url, className }) {
   const [clientCapture, setClientCapture] = useState(!thumbOf(url, 480));
   if (clientCapture) return <VideoThumb url={url} className={className} />;
   return <ThumbImg url={url} w={480} className={className} onFail={() => setClientCapture(true)} loading="lazy" decoding="async" />;
