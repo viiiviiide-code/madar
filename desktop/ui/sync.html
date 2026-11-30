@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>مدار — به‌روزرسانی</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <h1>به‌روزرسانی از سرور</h1>
+  <p id="who" class="muted"></p>
+
+  <div class="box">
+    <p id="status">در حال بررسی…</p>
+    <div id="progress" class="hidden">
+      <div class="bar"><span id="fill"></span></div>
+      <div class="stats">
+        <span>دانلودشده: <b id="bytes"></b></span>
+        <span>فایل‌ها: <b id="files"></b></span>
+        <span>سرعت: <b id="speed"></b></span>
+        <span>زمان باقی‌مانده: <b id="eta"></b></span>
+      </div>
+    </div>
+    <p id="err" class="err"></p>
+  </div>
+
+  <div class="row">
+    <label style="margin:0">کیفیت ویدئوها:</label>
+    <select id="quality" style="width:auto">
+      <option value="hi">بهترین کیفیت (۱۰۸۰)</option>
+      <option value="all">هر سه کیفیت</option>
+    </select>
+  </div>
+  <p class="muted">تا وقتی به‌روزرسانی کامل نشده، اپ با دیتای قبلی کار می‌کند. اگر اینترنت قطع شود، دفعهٔ بعد از همان‌جا ادامه می‌دهد.</p>
+
+  <div class="actions">
+    <button id="run" class="gold hidden">به‌روزرسانی کن</button>
+    <button id="cancel" class="hidden">توقف</button>
+    <button id="retry" class="hidden">بررسی دوباره</button>
+    <button id="close">بستن</button>
+  </div>
+
+  <script src="common.js"></script>
+  <script src="sync.js"></script>
+</body>
+</html>

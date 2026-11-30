@@ -36,3 +36,8 @@ web/package-lock.json
 
 # static ffmpeg binary placed on the server by hand (not an npm dependency)
 bin/
+
+# Windows app build output
+desktop/bundle/
+desktop/release/
+desktop/package-lock.json

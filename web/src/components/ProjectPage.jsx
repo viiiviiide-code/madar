@@ -19,6 +19,7 @@ import BatchUpload, { batchCount } from "./BatchUpload.jsx";
 import ActTitle from "./ActTitle.jsx";
 import ReorderActivities from "./ReorderActivities.jsx";
 import TeaserPicker from "./TeaserPicker.jsx";
+import SmartVideo from "./SmartVideo.jsx";
 
 /* remembers the works-list view (filters + grid/list mode) and which work was last
    opened, per activity, so coming back from a work's page restores exactly where the
@@ -440,7 +441,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
         <div className="studio-frame cinematic" ref={stageRef}>
           {project.teaser_url ? (
             <>
-              <video
+              <SmartVideo
                 ref={videoRef}
                 className="studio-video cover"
                 src={heroVid || admin ? project.teaser_url : undefined}
@@ -1062,8 +1063,8 @@ export function Media({ work, small, big }) {
     if (big) {
       return (
         <div className="media-wrap media-wrap-big">
-          <video className="media media-contain" src={work.url}
-            controls autoPlay playsInline />
+          <SmartVideo className="media media-contain" src={work.url}
+            controls autoPlay playsInline qualityMenu menuClassName="stage-quality" />
         </div>
       );
     }

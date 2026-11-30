@@ -144,4 +144,4 @@ function create(UP) {
   return { ensure, warm, validate, probe, DIR, WIDTHS, kindOf, outName };
 }
 
-module.exports = { create, kindOf, IMG_EXT, VID_EXT, WIDTHS };
+module.exports = { create, kindOf, IMG_EXT, VID_EXT, WIDTHS, findFfmpeg };

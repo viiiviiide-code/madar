@@ -66,9 +66,14 @@ app.get("/api/public/works/:token", (req, res) => {
   if (!w) return res.status(404).json({ error: "لینک نامعتبر است یا حذف شده" });
   const full = hydrateWork(w);
   const base = "/api/public/media/" + encodeURIComponent(req.params.token) + "/";
+  const hlsBase = "/api/public/hls/" + encodeURIComponent(req.params.token) + "/";
   const toPublic = (url, kind, id) => {
     const k = publicKindOf(url, kind);
-    if (isUploadUrl(url)) return { kind: k, url: base + id };
+    if (isUploadUrl(url)) {
+      const o = { kind: k, url: base + id };
+      if (k === "video" && hls.urlFor(url)) o.hls = hlsBase + id + "/master.m3u8";   // نسخهٔ تکه‌تکه (چند کیفیت)
+      return o;
+    }
     if (k === "link" || /^https?:\/\//i.test(String(url || ""))) return { kind: k === "link" ? "link" : k, url };
     return null;   // anything else (unknown local path) is simply not shown
   };
@@ -128,6 +133,53 @@ app.get("/api/public/media/:token/:mediaId", (req, res) => {
   res.set("Content-Disposition", "inline");
   res.set("X-Content-Type-Options", "nosniff");
   res.sendFile(file, { headers: { "Cache-Control": "private, no-store" }, lastModified: false, etag: false });
+});
+
+// HLS (پخش تکه‌تکه) برای صفحهٔ اشتراک: hls.js فهرست‌ها و تکه‌ها را با fetch می‌خواند (Sec-Fetch-Dest: empty)،
+// پس اینجا فقط درخواست‌های هم‌مبدأ که Referer آن‌ها خودِ صفحهٔ همین لینک اشتراک است پذیرفته می‌شوند.
+// باز کردن آدرس در تب جدید (document) یا از جای دیگر رد می‌شود. آدرس واقعی /uploads هم هیچ‌جا داده نمی‌شود.
+function publicHlsAllowed(req) {
+  const dest = req.get("sec-fetch-dest");
+  const site = req.get("sec-fetch-site");
+  if (dest && !["empty", "video"].includes(dest)) return false;
+  if (site && site !== "same-origin") return false;
+  let u;
+  try { u = new URL(String(req.get("referer") || "")); } catch { return false; }
+  if (u.searchParams.get("token") !== req.params.token) return false;
+  if (site) return true;   // the browser itself vouches the request comes from this site's share page
+  // browsers without Sec-Fetch headers (older Safari): the referring page must be on this host
+  const host = String(req.get("x-forwarded-host") || req.get("host") || "");
+  return !!host && u.host === host;
+}
+const HLS_PART_RE = /^(master\.m3u8|\d{1,2}\/(index\.m3u8|s\d{4,6}\.ts))$/;
+app.get("/api/public/hls/:token/:mediaId/*", (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const part = String(req.params[0] || "");
+  if (!HLS_PART_RE.test(part)) return res.status(404).json({ error: "not found" });
+  if (!publicHlsAllowed(req)) return res.status(403).json({ error: "دسترسی مجاز نیست" });
+  const w = db.prepare("SELECT id, url FROM works WHERE share_token=?").get(req.params.token);
+  if (!w) return res.status(404).json({ error: "not found" });
+  let url = null;
+  if (req.params.mediaId === "main") {
+    const has = db.prepare("SELECT COUNT(*) c FROM work_media WHERE work_id=?").get(w.id).c;
+    if (!has) url = w.url;
+  } else {
+    const m = db.prepare("SELECT url FROM work_media WHERE id=? AND work_id=?").get(req.params.mediaId, w.id);
+    url = m && m.url;
+  }
+  const file = hls.urlFor(url) ? hls.fileOf(url) : null;
+  if (!file) return res.status(404).json({ error: "not found" });
+  const abs = path.join(hls.DIR, file, part);
+  if (!abs.startsWith(path.join(hls.DIR, file) + path.sep) || !fs.existsSync(abs)) return res.status(404).json({ error: "not found" });
+  res.set("X-Content-Type-Options", "nosniff");
+  res.type(part.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t");
+  res.sendFile(abs, { headers: { "Cache-Control": "private, no-store" }, lastModified: false, etag: false });
+});
+
+// اپ ویندوز: جفت شدن با حساب سایت، فهرست و دیتابیس همگام‌سازی (با کلید دستگاه، نه ورود) — و در خود اپ،
+// حالت آفلاین (MADAR_OFFLINE=1). جزئیات در appsync.js
+require("./appsync").register(app, {
+  db, getUP: () => UP, getHlsDir: () => hls.DIR, isRestricted, visibleTemplateIdSet, visibleProjectIdSet,
 });
 
 // همه چیز زیر /api از این به بعد نیاز به ورود دارد؛ لاگین از قبل تعریف شده و مستثناست.
@@ -234,9 +286,15 @@ app.delete("/api/users/:id/permissions/:permId", requireOwner, (req, res) => {
   res.json({ ok: true });
 });
 
-const UP = path.join(__dirname, "..", "uploads");
+const UP = process.env.UPLOADS_DIR || path.join(__dirname, "..", "uploads");   // اپ ویندوز: فولدر دیتای خودش
 const thumbs = require("./thumbs").create(UP);   // بندانگشتی سبک (ffmpeg)؛ اگر ffmpeg نبود بی‌صدا غیرفعال است
 if (!fs.existsSync(UP)) fs.mkdirSync(UP, { recursive: true });
+// پخش تکه‌تکه با چند کیفیت (HLS): صف تبدیل در پس‌زمینه با اولویت پایین — جزئیات در hls.js
+const hls = require("./hls").create(UP, db);
+// ویدئوهای فعلی که هنوز تبدیل نشده‌اند یک دقیقه بعد از بالا آمدن سرور وارد صف می‌شوند (تیزرها اول)
+if (process.env.HLS_AUTO_BACKFILL !== "0") {
+  setTimeout(() => { try { const n = hls.backfill(); if (n) console.log(`[hls] ${n} ویدئو در صف تبدیل`); } catch (e) { console.error("[hls]", e); } }, 60e3);
+}
 app.use("/uploads", express.static(UP, {
   setHeaders: (res) => {
     // hint browsers/download-managers to play inline rather than download
@@ -258,6 +316,17 @@ app.post("/api/upload", requireAdmin, upload.single("file"), (req, res) => {
   const url = "/uploads/" + req.file.filename;
   res.json({ url });
   thumbs.warm(url);   // بعد از پاسخ و در پس‌زمینه؛ آپلود را کند نمی‌کند
+  hls.enqueue(url, { front: true });   // ویدئوی تازه: اول صف تبدیل HLS
+});
+
+/* وضعیت تبدیل HLS (برای مدیر): چند ویدئو آماده است، صف، کار جاری، خطاها و فضای دیسک */
+app.get("/api/hls/status", requireAdmin, (req, res) => res.json(hls.status()));
+/* همهٔ ویدئوهای تبدیل‌نشده را به صف اضافه کن (بعد از بالا آمدن سرور خودکار هم انجام می‌شود) */
+app.post("/api/hls/backfill", requireAdmin, (req, res) => res.json({ queued: hls.backfill(), status: hls.status() }));
+/* بازهٔ ساعت مجاز برای تبدیل ویدئوهای قدیمی (به وقت پاریس) */
+app.put("/api/hls/window", requireAdmin, (req, res) => {
+  try { hls.setWindow(String(req.body?.start || ""), String(req.body?.end || "")); res.json(hls.status()); }
+  catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 /* بندانگشتی سبک یک آپلود (۴۸۰ یا ۱۲۸۰ پیکسل). فقط با ورود؛ ساخت در صف و با اولویت پایین.

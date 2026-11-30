@@ -3439,6 +3439,47 @@ select{cursor:pointer}
 :root[data-theme="light"] :is(.media-ph,.vt-placeholder,.studio-empty,.hs-cover,.audio-cover,.gal-peek-thumb){color:var(--muted)}
 :root[data-theme="light"] .gs-play{color:var(--muted);text-shadow:none}
 
+/* =====================================================================
+   منوی کیفیت پخش (HLS) روی پخش‌کننده — گوشهٔ بالا-چپ، کنار دکمهٔ تمام‌صفحه
+   ===================================================================== */
+.sv-quality{position:absolute;top:12px;left:12px;z-index:5;direction:rtl}
+.sv-quality.stage-quality{left:60px}
+.sv-q-btn{
+  display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;
+  font-size:12.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;
+  background:rgba(12,15,22,.55);border:1px solid rgba(255,255,255,.18);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:background .2s,border-color .2s,opacity .3s;
+}
+.sv-q-btn:hover{background:rgba(12,15,22,.75);border-color:rgba(255,255,255,.35)}
+.sv-q-menu{
+  position:absolute;top:calc(100% + 6px);left:0;min-width:150px;padding:6px;border-radius:12px;
+  display:flex;flex-direction:column;gap:2px;
+  background:rgba(16,19,27,.94);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 40px -18px rgba(0,0,0,.8);
+}
+.sv-q-menu button{
+  display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;border-radius:8px;
+  font-size:13px;font-weight:600;color:rgba(255,255,255,.82);text-align:start;font-variant-numeric:tabular-nums;
+}
+.sv-q-menu button:hover{background:rgba(255,255,255,.08);color:#fff}
+.sv-q-menu button.on{color:#E8B04B}
+.sv-q-menu button:not(.on){padding-inline-start:34px}
+/* حین پخش مثل عنوان کنار می‌رود و با موس برمی‌گردد */
+.work-stage.playing:not(.intro):not(:hover) .sv-quality:not(:focus-within){opacity:0}
+.sv-quality{transition:opacity .3s}
+.sv-q-btn span{display:inline-flex;align-items:center;gap:6px}
+.sv-q-now{font-weight:600;opacity:.75}
+.sv-q-hd{font-size:9.5px;font-weight:800;padding:1px 4px;border-radius:4px;background:rgba(232,176,75,.18);color:#E8B04B;letter-spacing:.04em}
+
+/* وضعیت تبدیل HLS در تنظیمات */
+.hls-st{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.hls-st-bar{width:100%;height:8px;border-radius:8px;background:var(--line-soft);overflow:hidden}
+.hls-st-bar span{display:block;height:100%;border-radius:8px;background:var(--gold);transition:width .6s var(--ease)}
+.hls-st-line{font-size:13.5px;color:var(--ink);line-height:1.8}
+.hls-st-line b{font-variant-numeric:tabular-nums}
+.hls-st-bad{color:var(--coral)}
+
 /* منوی کناری: نام بلند تمپلیت دکمه‌های کنارش (آثار شاخص/گزارش/قفل/حذف) را از کادر بیرون نزند */
 .sidebar{width:372px}
 .sidebar-scroll{overflow-x:hidden}
@@ -3486,3 +3527,9 @@ select{cursor:pointer}
 @keyframes ts-spin{to{transform:rotate(360deg)}}
 @media(max-width:560px){.ts-act{flex-direction:column;gap:2px}.ts-act-bits{flex-shrink:1}}
 .ts-when{display:block;margin-top:2px}
+
+/* بازهٔ ساعت مجاز تبدیل HLS */
+.hls-win{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;color:var(--ink)}
+.hls-win .hls-win-time{width:64px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.hls-win-state{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(127,127,127,.12);color:var(--muted)}
+.hls-win-state.on{background:rgba(63,174,106,.15);color:#3fae6a}

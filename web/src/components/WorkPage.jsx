@@ -14,6 +14,7 @@ import { VodRow, orderWorks } from "./Vod.jsx";
 import { thumbOf } from "../thumbs";
 import WorkInsights from "./Insights.jsx";
 import VideoAmbient from "./VideoAmbient.jsx";
+import SmartVideo from "./SmartVideo.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToWorkEditDraft } from "../uploads";
 
 /* حافظهٔ کوتاه‌مدت برای جابه‌جایی سریع بین آثار یک فعالیت (فقط حالت نمایش):
@@ -603,7 +604,8 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
             {!item && links.length === 0 && <Media work={work} big />}
             {item && item.kind === "video" && (
               <div className="media-wrap media-wrap-big">
-                <video key={item.url} className="media media-contain" src={item.url} controls autoPlay playsInline
+                <SmartVideo key={item.url} className="media media-contain" src={item.url} controls autoPlay playsInline
+                  qualityMenu menuClassName="stage-quality"
                   onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
                   onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) noteRatio(item.url, v.videoWidth / v.videoHeight); }} />
               </div>

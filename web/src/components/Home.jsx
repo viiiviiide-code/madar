@@ -586,6 +586,59 @@ function TemplatePanel({ templates, reload, onClose, flash, isOwner = false, onE
   );
 }
 
+/* وضعیت تبدیل ویدئوها به پخش تکه‌تکه (HLS) — هر ۱۰ ثانیه تازه می‌شود تا وقتی پنل باز است */
+function HlsStatus() {
+  const [s, setS] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api.hlsStatus().then(setS).catch(() => setS(null));
+  useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, []);
+  if (!s) return <span className="muted-sm">در حال خواندن وضعیت…</span>;
+  const failed = s.counts?.failed || 0;
+  const saveWindow = async (start, end) => {
+    if (!start || !end) return;
+    setBusy(true); try { setS(await api.hlsSetWindow(start, end)); } catch {} finally { setBusy(false); }
+  };
+  const total = s.ready + s.queue + (s.running ? 1 : 0) + failed;
+  const pct = total ? Math.round((s.ready / total) * 100) : 100;
+  return (
+    <div className="hls-st">
+      <div className="hls-st-bar" aria-label={`پیشرفت تبدیل ${toFa(pct)}٪`}><span style={{ width: pct + "%" }} /></div>
+      <div className="hls-st-line">
+        <b>{toFa(s.ready)}</b> از {toFa(total)} ویدئو آماده‌اند
+        {s.running && <span>، در حال تبدیل ({toFa(s.running.seconds)} ثانیه برای ویدئوی {toFa(s.running.duration)} ثانیه‌ای)</span>}
+        {s.queue > 0 && <span>، {toFa(s.queue)} در صف</span>}
+        {failed > 0 && <span className="hls-st-bad">، {toFa(failed)} ناموفق</span>}
+      </div>
+      {s.window && (
+        <div className="hls-win">
+          <span>تبدیل ویدئوهای قدیمی فقط از ساعت</span>
+          <input className="hls-win-time" dir="ltr" inputMode="numeric" maxLength={5} placeholder="HH:MM" defaultValue={s.window.start} key={"s" + s.window.start} disabled={busy}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={(e) => { const v = e.target.value.trim(); if (v === s.window.start) return; if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) { e.target.value = s.window.start; return; } saveWindow(v, s.window.end); }} />
+          <span>تا</span>
+          <input className="hls-win-time" dir="ltr" inputMode="numeric" maxLength={5} placeholder="HH:MM" defaultValue={s.window.end} key={"e" + s.window.end} disabled={busy}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={(e) => { const v = e.target.value.trim(); if (v === s.window.end) return; if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) { e.target.value = s.window.end; return; } saveWindow(s.window.start, v); }} />
+          <span>(وقت {s.window.tz === "Europe/Paris" ? "پاریس" : s.window.tz}{s.window.now ? `، الان ${toFa(s.window.now)}` : ""})</span>
+          <span className={`hls-win-state ${s.window.open ? "on" : ""}`}>{s.window.open ? "الان در بازه است" : "الان بیرون از بازه است"}</span>
+        </div>
+      )}
+      {s.waiting && <span className="muted-sm">ویدئوهای قدیمی منتظر شروع بازه‌اند. ویدئوی تازه‌آپلودشده همیشه فوراً تبدیل می‌شود.</span>}
+      <span className="muted-sm">
+        {!s.enabled ? "غیرفعال است." : s.ffmpeg === false ? "ffmpeg روی سرور پیدا نشد؛ ویدئوها با فایل اصلی پخش می‌شوند." :
+          s.pausedForDisk ? `فضای دیسک کم است (${toFa(s.freeGB)} گیگ)؛ تبدیل متوقف شده.` :
+          `فضای خالی سرور: ${toFa(s.freeGB)} گیگابایت. تا وقتی ویدئویی تبدیل نشده، فایل اصلی‌اش پخش می‌شود.`}
+      </span>
+      {s.enabled && s.queue === 0 && !s.running && (
+        <button className="btn ghost sm" disabled={busy}
+          onClick={async () => { setBusy(true); try { await api.hlsBackfill(); await load(); } finally { setBusy(false); } }}>
+          {busy ? "…" : "بررسی و تبدیل ویدئوهای باقی‌مانده"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SettingsPanel({ view, autoplay, updateSetting, onClose }) {
   return (
     <Panel title="تنظیمات نمایش" onClose={onClose}>
@@ -600,6 +653,10 @@ function SettingsPanel({ view, autoplay, updateSetting, onClose }) {
           <div className="toggles">
             <Toggle on={autoplay} label="پیشروی خودکار اسلایدها" onClick={() => updateSetting({ home_autoplay: autoplay ? "0" : "1" })} />
           </div>
+        </div>
+        <div className="sp-group sp-wide">
+          <span className="sp-label">پخش تکه‌تکه و چندکیفیتی ویدئوها (HLS)</span>
+          <HlsStatus />
         </div>
       </div>
     </Panel>

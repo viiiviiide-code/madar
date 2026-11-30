@@ -4,6 +4,7 @@ import { api } from "../api";
 import { formatJalali, toFa } from "../jalali";
 import { Media, gradFor, VideoThumb, mediaKind, linkHost } from "./ProjectPage.jsx";
 import { PageSkeleton } from "./States.jsx";
+import SmartVideo from "./SmartVideo.jsx";
 
 function fmtNum(n) {
   const v = Number(n) || 0;
@@ -99,7 +100,8 @@ export default function PublicWorkPage({ token }) {
               {!item && links.length === 0 && <Media work={work} big />}
               {item && item.kind === "video" && (
                 <div className="media-wrap media-wrap-big">
-                  <video key={item.url} className="media media-contain" src={item.url} controls playsInline {...PLAYER_PROPS} />
+                  <SmartVideo key={item.url} className="media media-contain" src={item.url} hls={item.hls || null}
+                    qualityMenu menuClassName="stage-quality" controls playsInline {...PLAYER_PROPS} />
                 </div>
               )}
               {item && isImg && (
