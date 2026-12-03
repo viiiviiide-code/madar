@@ -103,27 +103,34 @@ const SmartVideo = forwardRef(function SmartVideo({ src, hls: hlsProp, qualityMe
   }, [open]);
 
   const cur = level === -1 ? null : levels.find((l) => l.i === level);
+  const nowH = cur ? cur.h : playing;                              // کیفیتی که روی صفحه است
+  const nowText = nowH ? `${toFa(nowH)}p` : "";
+  const label = `کیفیت پخش: ${cur ? nowText : `خودکار${nowText ? ` (${nowText})` : ""}`}`;
   return (
     <>
       {/* src is set by the effect (HLS or the original), never as an attribute, so the original isn't fetched twice */}
       <video ref={vref} className={className} {...rest} />
       {qualityMenu && levels.length > 1 && (
         <div className={`sv-quality ${menuClassName}`}>
-          <button className="sv-q-btn" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-            aria-haspopup="menu" aria-expanded={open} title="کیفیت پخش">
-            <Settings2 size={15} />
-            {cur
-              ? <bdi dir="ltr">{toFa(cur.h)}p</bdi>
-              : <span>خودکار{playing ? <bdi dir="ltr" className="sv-q-now">{toFa(playing)}p</bdi> : null}</span>}
+          {/* همان دکمهٔ مربعی تمام‌صفحه؛ کیفیت فعلی فقط یک نشان کوچک روی گوشه است */}
+          <button className={`ic-btn sv-q-btn ${open ? "open" : ""}`} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+            aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label}>
+            <Settings2 size={17} />
+            {nowH ? <span className="sv-q-tag" aria-hidden="true">{nowH >= 720 ? "HD" : toFa(nowH)}</span> : null}
           </button>
           {open && (
             <div className="sv-q-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+              <div className="sv-q-head">کیفیت پخش</div>
               <button role="menuitemradio" aria-checked={level === -1} className={level === -1 ? "on" : ""} onClick={() => pick(-1)}>
-                {level === -1 && <Check size={14} />} خودکار
+                <span>خودکار</span>
+                {level === -1 && playing ? <bdi dir="ltr" className="sv-q-now">{toFa(playing)}p</bdi> : null}
+                {level === -1 && <Check size={15} className="sv-q-check" />}
               </button>
               {levels.map((l) => (
                 <button key={l.i} role="menuitemradio" aria-checked={level === l.i} className={level === l.i ? "on" : ""} onClick={() => pick(l.i)}>
-                  {level === l.i && <Check size={14} />} <bdi dir="ltr">{toFa(l.h)}p</bdi>{l.h >= 1080 ? <span className="sv-q-hd">HD</span> : null}
+                  <bdi dir="ltr">{toFa(l.h)}p</bdi>
+                  {l.h >= 1080 ? <span className="sv-q-hd">HD</span> : null}
+                  {level === l.i && <Check size={15} className="sv-q-check" />}
                 </button>
               ))}
             </div>

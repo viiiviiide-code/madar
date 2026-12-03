@@ -3442,35 +3442,44 @@ select{cursor:pointer}
 /* =====================================================================
    منوی کیفیت پخش (HLS) روی پخش‌کننده — گوشهٔ بالا-چپ، کنار دکمهٔ تمام‌صفحه
    ===================================================================== */
-.sv-quality{position:absolute;top:12px;left:12px;z-index:5;direction:rtl}
-.sv-quality.stage-quality{left:60px}
-.sv-q-btn{
-  display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;
-  font-size:12.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;
-  background:rgba(12,15,22,.55);border:1px solid rgba(255,255,255,.18);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  transition:background .2s,border-color .2s,opacity .3s;
+.sv-quality{position:absolute;top:12px;left:12px;z-index:5;direction:rtl;transition:opacity .3s}
+/* فقط جایی که دکمهٔ تمام‌صفحه هم هست کنارش می‌نشیند */
+.work-stage:has(.stage-fs) .sv-quality.stage-quality{left:58px}
+.sv-q-btn{position:relative}                                   /* ظاهر از .ic-btn می‌آید */
+.sv-q-btn.open{background:rgba(232,176,75,.92);color:#15110a;border-color:transparent}
+.sv-q-tag{
+  position:absolute;right:-5px;bottom:-5px;min-width:19px;padding:0 4px;border-radius:5px;
+  font-size:9px;font-weight:800;line-height:14px;text-align:center;pointer-events:none;
+  background:var(--gold);color:#15110a;box-shadow:0 1px 4px rgba(0,0,0,.45);
 }
-.sv-q-btn:hover{background:rgba(12,15,22,.75);border-color:rgba(255,255,255,.35)}
 .sv-q-menu{
-  position:absolute;top:calc(100% + 6px);left:0;min-width:150px;padding:6px;border-radius:12px;
-  display:flex;flex-direction:column;gap:2px;
-  background:rgba(16,19,27,.94);border:1px solid rgba(255,255,255,.14);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 40px -18px rgba(0,0,0,.8);
+  position:absolute;top:calc(100% + 8px);left:0;width:164px;padding:5px;border-radius:var(--r-md);
+  display:flex;flex-direction:column;gap:1px;
+  background:rgba(20,24,34,.92);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 18px 36px -18px rgba(5,8,14,.85);
 }
+.sv-q-head{padding:5px 10px 7px;margin-bottom:3px;font-size:11px;font-weight:500;color:rgba(255,255,255,.5);border-bottom:1px solid rgba(255,255,255,.09)}
 .sv-q-menu button{
-  display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;border-radius:8px;
-  font-size:13px;font-weight:600;color:rgba(255,255,255,.82);text-align:start;font-variant-numeric:tabular-nums;
+  display:flex;align-items:center;gap:7px;min-height:34px;padding:0 10px;border-radius:var(--r-sm);
+  font-size:13px;font-weight:500;color:rgba(255,255,255,.85);text-align:start;
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
 }
 .sv-q-menu button:hover{background:rgba(255,255,255,.08);color:#fff}
-.sv-q-menu button.on{color:#E8B04B}
-.sv-q-menu button:not(.on){padding-inline-start:34px}
-/* حین پخش مثل عنوان کنار می‌رود و با موس برمی‌گردد */
-.work-stage.playing:not(.intro):not(:hover) .sv-quality:not(:focus-within){opacity:0}
-.sv-quality{transition:opacity .3s}
-.sv-q-btn span{display:inline-flex;align-items:center;gap:6px}
-.sv-q-now{font-weight:600;opacity:.75}
-.sv-q-hd{font-size:9.5px;font-weight:800;padding:1px 4px;border-radius:4px;background:rgba(232,176,75,.18);color:#E8B04B;letter-spacing:.04em}
+.sv-q-menu button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.sv-q-menu button.on{color:#E8B04B;font-weight:700}
+.sv-q-now{font-size:11.5px;font-weight:500;color:rgba(255,255,255,.5)}
+.sv-q-hd{font-size:9px;font-weight:800;line-height:14px;padding:0 4px;border-radius:4px;background:rgba(232,176,75,.18);color:#E8B04B}
+.sv-q-check{margin-inline-start:auto}
+/* قاب افقی روی گوشی کوتاه است: منو جمع‌وجور تا بریده نشود */
+@media(max-width:680px){
+  .sv-q-head{display:none}
+  .sv-q-menu{top:calc(100% + 6px);width:140px;padding:4px}
+  .sv-q-menu button{min-height:30px;font-size:12.5px}
+}
+/* حین پخش هر دو دکمهٔ بالای قاب با هم کنار می‌روند و با موس برمی‌گردند */
+.work-stage .stage-fs{transition:opacity .3s,background var(--dur) var(--ease),color var(--dur) var(--ease),transform .12s}
+.work-stage.playing:not(.intro):not(:hover) .sv-quality:not(:focus-within),
+.work-stage.playing:not(.intro):not(:hover):not(:has(.sv-q-menu)) .stage-fs:not(:focus-visible){opacity:0}
 
 /* وضعیت تبدیل HLS در تنظیمات */
 .hls-st{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
