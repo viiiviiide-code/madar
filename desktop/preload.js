@@ -7,6 +7,7 @@ try {
     localStorage.setItem("madar_token", token);
     localStorage.setItem("madar_user", JSON.stringify(user));
     localStorage.setItem("madar_admin_view_mode", "0");
+    localStorage.setItem("rahavard_desktop", "1");   // the app has its own loading screen, not the web landing page
   }
 } catch {}
 

@@ -182,6 +182,10 @@ require("./appsync").register(app, {
   db, getUP: () => UP, getHlsDir: () => hls.DIR, isRestricted, visibleTemplateIdSet, visibleProjectIdSet,
 });
 
+// صفحهٔ نخست پیش از ورود (فقط ویدئوهای انتخاب‌شده) — جزئیات در landing.js
+const landing = require("./landing").create(db);
+landing.publicRoute(app);
+
 // همه چیز زیر /api از این به بعد نیاز به ورود دارد؛ لاگین از قبل تعریف شده و مستثناست.
 app.use("/api", requireAuth);
 
@@ -328,6 +332,8 @@ app.put("/api/hls/window", requireAdmin, (req, res) => {
   try { hls.setWindow(String(req.body?.start || ""), String(req.body?.end || "")); res.json(hls.status()); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
+
+landing.ownerRoutes(app, { requireOwner, thumbs });
 
 /* بندانگشتی سبک یک آپلود (۴۸۰ یا ۱۲۸۰ پیکسل). فقط با ورود؛ ساخت در صف و با اولویت پایین.
    کلاینت اول آدرس ثابت /uploads/_thumbs/... را امتحان می‌کند و فقط اگر نبود، اینجا می‌خواهد. */
@@ -563,13 +569,14 @@ function hydrateProject(p, { withWorks = true } = {}) {
 app.get("/api/settings", (req, res) => {
   const rows = db.prepare("SELECT key,value FROM settings").all();
   const o = {};
-  rows.forEach((r) => (o[r.key] = r.value));
+  rows.filter((r) => !r.key.startsWith("landing_")).forEach((r) => (o[r.key] = r.value));
   res.json(o);
 });
 app.put("/api/settings", requireAdmin, (req, res) => {
   const up = db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)");
   const tx = db.transaction((obj) => {
-    Object.entries(obj).forEach(([k, v]) => up.run(k, String(v)));
+    // تنظیمات لندینگ فقط از مسیر خودش (مالک آرشیو) عوض می‌شود
+    Object.entries(obj).filter(([k]) => !k.startsWith("landing_")).forEach(([k, v]) => up.run(k, String(v)));
   });
   tx(req.body || {});
   res.json({ ok: true });

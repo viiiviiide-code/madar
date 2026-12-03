@@ -81,7 +81,7 @@ export default function PublicWorkPage({ token }) {
         <div className="topbar-right">
           <span className="brand">
             <span className="brand-mark" />
-            <span><b>تلاش</b><em>آرشیو فعالیت‌ها و آثار مجموعه</em></span>
+            <span><b>ره‌آورد</b><em>روایت تولیدات و آثار</em></span>
           </span>
         </div>
       </header>

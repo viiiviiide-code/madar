@@ -30,8 +30,8 @@ export default function Login({ onLogin }) {
         <div className="login-brand">
           <span className="brand-mark" />
           <div>
-            <b>تلاش</b>
-            <em>آرشیو فعالیت‌ها و آثار مجموعه</em>
+            <b>ره‌آورد</b>
+            <em>روایت تولیدات و آثار</em>
           </div>
         </div>
 

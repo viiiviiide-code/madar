@@ -1,0 +1,51 @@
+@font-face{font-family:'Lalezar';font-display:block;src:url('fonts/lalezar-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Lalezar';font-display:block;src:url('fonts/lalezar-latin.woff2') format('woff2')}
+@import url("fonts.css");
+/* لودینگ اپ: نقطهٔ طلایی روشن می‌شود، مدار کشیده می‌شود، نام می‌آید؛ بعد از همان نقطه به داخل اپ باز می‌شود */
+@property --r{syntax:'<length>';initial-value:0px;inherits:true}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:transparent;user-select:none}
+.sp{--gold:#E8B04B;--light:#F6D88C;--ink:#EDEEF3;--mut:#9298AA;--ease:cubic-bezier(.22,1,.36,1);position:fixed;inset:0;font-family:'IRANSans',Tahoma,sans-serif;color:var(--ink)}
+.veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(80% 70% at 50% 42%,#151D31 0%,#080A0F 72%)}
+.body{display:flex;flex-direction:column;align-items:center;text-align:center}
+.mark{width:clamp(150px,27vmin,250px);aspect-ratio:1;overflow:visible}
+.mark circle{transform-box:view-box;transform-origin:100px 100px}
+.ring{fill:none;stroke:var(--gold);stroke-opacity:.6;stroke-width:2;stroke-dasharray:365;transform:rotate(-45deg);animation:draw 1.15s var(--ease) .25s backwards}
+.far{fill:none;stroke:var(--gold);stroke-opacity:.14;stroke-width:1;animation:grow 1.4s var(--ease) .55s backwards}
+.halo{fill:var(--gold);opacity:.14;animation:grow 1s var(--ease) .1s backwards,breathe 3.2s ease-in-out 1.1s infinite}
+.core{fill:var(--gold);filter:drop-shadow(0 0 14px rgba(232,176,75,.85));animation:ignite .8s cubic-bezier(.2,1.6,.4,1) backwards}
+.heart{fill:var(--light);animation:ignite .8s cubic-bezier(.2,1.6,.4,1) .12s backwards}
+.sat,.sat2{transform-box:view-box;transform-origin:100px 100px}
+.sat{fill:var(--gold);animation:orbit 1.7s cubic-bezier(.45,0,.15,1) .55s backwards}
+.sat2{fill:var(--light);opacity:.8;animation:appear 1s ease 1s backwards,spin 9s linear infinite}
+h1{font-family:'Lalezar','IRANSans',sans-serif;font-weight:400;font-size:clamp(54px,11vmin,108px);line-height:1.25;margin-top:clamp(14px,3.4vmin,34px);animation:title 1.1s var(--ease) .95s backwards}
+p{font-size:clamp(14px,2.4vmin,20px);font-weight:300;color:var(--mut);animation:rise .8s var(--ease) 1.45s backwards}
+.load{width:clamp(140px,22vmin,200px);height:2px;margin-top:clamp(26px,5vmin,46px);border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;animation:appear .6s ease 1.7s backwards}
+.load span{display:block;height:100%;width:38%;border-radius:2px;background:linear-gradient(to left,transparent,var(--gold),transparent);animation:slide 1.25s ease-in-out infinite}
+
+/* خروج */
+.edge{position:absolute;left:var(--ox,50%);top:var(--oy,42%);width:calc(var(--r) * 2);height:calc(var(--r) * 2);translate:-50% -50%;border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 34px 4px rgba(232,176,75,.55),inset 0 0 34px 4px rgba(232,176,75,.35);opacity:0;pointer-events:none}
+.sp.out{animation:hole 1.05s cubic-bezier(.7,0,.25,1) .18s both}
+.sp.out .veil{-webkit-mask-image:radial-gradient(circle at var(--ox,50%) var(--oy,42%),transparent var(--r),#000 calc(var(--r) + 1px));mask-image:radial-gradient(circle at var(--ox,50%) var(--oy,42%),transparent var(--r),#000 calc(var(--r) + 1px))}
+.sp.out .body{transform-origin:var(--ox,50%) var(--oy,42%);animation:away .55s cubic-bezier(.5,0,.75,0) both}
+.sp.out .edge{animation:edge 1.05s cubic-bezier(.7,0,.25,1) .18s both}
+
+@keyframes ignite{from{opacity:0;transform:scale(0)}}
+@keyframes draw{from{stroke-dashoffset:365;opacity:0}20%{opacity:1}}
+@keyframes grow{from{opacity:0;transform:scale(.4)}}
+@keyframes breathe{50%{transform:scale(1.16);opacity:.22}}
+@keyframes orbit{from{opacity:0;transform:rotate(-360deg)}25%{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes title{from{opacity:0;clip-path:inset(-20% 0 -20% 100%);transform:translateY(12px)}to{clip-path:inset(-20% 0 -20% 0)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes appear{from{opacity:0}}
+@keyframes slide{from{transform:translateX(280%)}to{transform:translateX(-110%)}}
+@keyframes hole{from{--r:0px}to{--r:120vmax}}
+@keyframes away{to{opacity:0;transform:scale(1.35)}}
+@keyframes edge{from{opacity:0}8%{opacity:1}75%{opacity:.8}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.sp *,.sp{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+/* فقط وقتی در مرورگر (بیرون از اپ) باز شود: چیزی که «زیر» لودینگ است */
+.under{position:fixed;inset:0;width:100%;height:100%;border:0;background:#080A0F}
+.sp.preview{cursor:pointer}
+.again{position:fixed;z-index:5;left:18px;bottom:18px;font:500 13px 'IRANSans',Tahoma,sans-serif;padding:9px 20px;border:0;border-radius:99px;background:#E8B04B;color:#15110a;cursor:pointer}

@@ -11,6 +11,7 @@ import {
 } from "../jalali";
 import JalaliInput from "./JalaliInput.jsx";
 import UserManagement from "./UserManagement.jsx";
+import LandingSettings from "./LandingSettings.jsx";
 import { confirmDialog } from "./Dialog.jsx";
 import HomeStage, { StageSwitcher, STAGE_MODES, normalizeStageMode } from "./HomeStage.jsx";
 
@@ -44,8 +45,14 @@ export default function Home({
   const scopeKey = isTemplate ? `tpl-${mode.id}` : isNone ? "all" : "date";
   const [override, setOverride] = useState(null);
   useEffect(() => { setOverride(null); }, [scopeKey]);
-  const view = override || "panels";
-  const pickView = (k) => setOverride(k);
+  // استثنا: تمپلیتی که «مدار» را به‌عنوان نمای خودش انتخاب کرده، با مدار باز می‌شود
+  const view = override || (activeTemplate?.theme === "ring" ? "ring" : "panels");
+  // با عوض شدن نما، مرورگر نباید صفحه را (برای نگه داشتن پاورقی سر جایش) پایین بپراند
+  const pickView = (k) => {
+    const y = window.scrollY;
+    setOverride(k);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  };
 
   // same lock rule as ProjectPage/WorkPage: a locked template's activities can only
   // be dragged/edited/deleted from this canvas by the archive owner. everyone else
@@ -149,8 +156,8 @@ export default function Home({
   const [leftSlot, setLeftSlot] = useState(null);
   useEffect(() => { setLeftSlot(document.getElementById("topbar-left-slot")); }, []);
 
-  // نمای سینما: تیزر از بالای صفحه و زیر هدر شفاف شروع می‌شود. وقتی پنل مدیر باز است، هدر معمولی می‌شود
-  const heroMode = view === "cinema" && !homeTool && !editing && projects.length > 0;
+  // نمای سینما و مدار: صحنه از بالای صفحه و زیر هدر شفاف شروع می‌شود. وقتی پنل مدیر باز است، هدر معمولی می‌شود
+  const heroMode = (view === "cinema" || view === "ring") && !homeTool && !editing && projects.length > 0;
   useEffect(() => {
     const el = document.documentElement;
     if (heroMode) el.dataset.hero = "1"; else delete el.dataset.hero;
@@ -287,7 +294,7 @@ export default function Home({
       {admin && homeTool === "settings" && (
         <SettingsPanel
           view={normalizeStageMode(settings.home_view) || "cinema"} autoplay={autoplay}
-          updateSetting={updateSetting}
+          updateSetting={updateSetting} isOwner={isOwner}
           onClose={() => setHomeTool(null)}
         />
       )}
@@ -342,7 +349,7 @@ export default function Home({
 
       {/* صحنهٔ اصلی: سه نمای VOD/ارائه به‌جای نقشهٔ مداری */}
       <div className="hs-wrap">
-        {listReady ? (
+        {listReady && (!isTemplate || templates.length > 0) ? (
           <HomeStage
             view={view} items={projects.filter(Boolean)} autoplay={autoplay}
             onOpen={openProject} onOpenWork={openWork}
@@ -639,7 +646,7 @@ function HlsStatus() {
   );
 }
 
-function SettingsPanel({ view, autoplay, updateSetting, onClose }) {
+function SettingsPanel({ view, autoplay, updateSetting, isOwner, onClose }) {
   return (
     <Panel title="تنظیمات نمایش" onClose={onClose}>
       <div className="settings-grid">
@@ -658,6 +665,12 @@ function SettingsPanel({ view, autoplay, updateSetting, onClose }) {
           <span className="sp-label">پخش تکه‌تکه و چندکیفیتی ویدئوها (HLS)</span>
           <HlsStatus />
         </div>
+        {isOwner && (
+          <div className="sp-group sp-wide">
+            <span className="sp-label">صفحهٔ نخست، پیش از ورود</span>
+            <LandingSettings />
+          </div>
+        )}
       </div>
     </Panel>
   );

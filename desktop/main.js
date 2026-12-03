@@ -1,4 +1,4 @@
-/* اپ ویندوز «مدار»: همان سایت، آفلاین و فقط نمایشی، از روی یک فولدر دیتا روی همین کامپیوتر.
+/* اپ ویندوز «ره‌آورد»: همان سایت، آفلاین و فقط نمایشی، از روی یک فولدر دیتا روی همین کامپیوتر.
    - اجرای اول: انتخاب فولدر دیتا. اگر فولدر از قبل دیتا دارد (کپی با هارد) همان استفاده می‌شود؛
      وگرنه با نام کاربری و رمز سایت وصل می‌شود و همه‌چیز دانلود می‌شود.
    - سرور خود سایت (همان کد) با حالت آفلاین روی 127.0.0.1 اجرا می‌شود و پنجره آن را نشان می‌دهد.
@@ -14,7 +14,8 @@ const { Sync, pair, readJSON, writeJSON } = require("./sync");
 const { sign } = require("./token");
 
 const DEFAULT_SERVER = "https://present.vivide.ir";
-if (process.env.MADAR_USERDATA) app.setPath("userData", process.env.MADAR_USERDATA);   // tests: a throwaway profile
+// the app was called «مدار»: keep using the same profile folder so an installed copy keeps its settings
+app.setPath("userData", process.env.MADAR_USERDATA || path.join(app.getPath("appData"), "Madar"));   // env: tests
 const packaged = app.isPackaged;
 const RES = packaged ? process.resourcesPath : path.join(__dirname, "bundle");
 const SERVER_DIR = packaged ? path.join(RES, "server") : path.join(__dirname, "..", "server");
@@ -25,7 +26,10 @@ const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 let mainWin = null, uiWin = null, server = null, port = 0, quitting = false;
 let syncCtl = null, lastPlan = null;
 // the main window: its own page is the title bar; the site and the dropdown menu are views on top of it
-let site = null, pop = null, theme = "dark", siteTitle = "", htmlFull = false, openMenu = null;
+let site = null, pop = null, splash = null, theme = "dark", siteTitle = "", htmlFull = false, openMenu = null;
+const APP_NAME = "ره‌آورد";
+const SPLASH_MIN = 3200, SPLASH_OUT = 1350;       // ms: the loading screen's entrance, and its opening into the app
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const BAR = 40, UI_BAR = 38;
 const THEMES = { dark: { bg: "#080A0F", ink: "#EDEEF3" }, light: { bg: "#EDEFF4", ink: "#171C2B" } };
 const overlay = () => ({ color: THEMES[theme].bg, symbolColor: THEMES[theme].ink, height: BAR - 1 });
@@ -87,75 +91,121 @@ function sessionFor(dir) {
   const user = { id: u.id, username: u.username, role: "viewer", owner: false };
   return { token: sign(user, cfg.jwtSecret), user };
 }
-async function openMain() {
-  const dir = dataDir();
-  await startServer();
-  const s = sessionFor(dir);
-  htmlFull = false; openMenu = null;
+async function openMain({ onShown } = {}) {
+  htmlFull = false; openMenu = null; siteTitle = "";
   const chromePrefs = { preload: path.join(__dirname, "ui-preload.js"), contextIsolation: true };
   const win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: THEMES[theme].bg, title: "مدار",
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: THEMES[theme].bg, title: APP_NAME,
     titleBarStyle: "hidden", titleBarOverlay: overlay(), webPreferences: chromePrefs,
   });
-  const view = new WebContentsView({
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: false,
-      additionalArguments: [`--madar-session=${Buffer.from(JSON.stringify(s)).toString("base64")}`],
-    },
-  });
   const menu = new WebContentsView({ webPreferences: { ...chromePrefs, transparent: true } });
-  view.setBackgroundColor(THEMES[theme].bg);
+  const intro = new WebContentsView({ webPreferences: { ...chromePrefs, transparent: true } });
   menu.setBackgroundColor("#00000000");
+  intro.setBackgroundColor("#00000000");
   menu.setVisible(false);
-  win.contentView.addChildView(view);
   win.contentView.addChildView(menu);
-  mainWin = win; site = view; pop = menu;
+  win.contentView.addChildView(intro);                 // on top of everything until the archive is ready
+  mainWin = win; site = null; pop = menu; splash = intro;
+  let view = null;
 
   for (const ev of ["resize", "maximize", "unmaximize", "restore", "enter-full-screen", "leave-full-screen"]) win.on(ev, layout);
   win.on("move", closeMenu);
   win.on("blur", closeMenu);
-  win.on("focus", () => { if (!openMenu) view.webContents.focus(); });
+  win.on("focus", () => { if (!openMenu && site) site.webContents.focus(); });
   win.on("page-title-updated", (e) => e.preventDefault());
   win.on("closed", () => {
-    for (const v of [view, menu]) if (v.webContents && !v.webContents.isDestroyed()) v.webContents.close();
-    if (mainWin === win) { mainWin = null; site = null; pop = null; openMenu = null; }
+    for (const v of [view, menu, intro]) if (v && v.webContents && !v.webContents.isDestroyed()) v.webContents.close();
+    if (mainWin === win) { mainWin = null; site = null; pop = null; splash = null; openMenu = null; }
   });
-  for (const wc of [win.webContents, view.webContents, menu.webContents]) shortcuts(wc);
+  for (const wc of [win.webContents, menu.webContents, intro.webContents]) shortcuts(wc);
 
-  // a video going full screen covers the title bar too
-  let wentFull = false;
-  view.webContents.on("enter-html-full-screen", () => {
-    htmlFull = true; closeMenu();
-    if (!win.isFullScreen()) { wentFull = true; win.setFullScreen(true); }
+  try {
+    // 1. the window opens at once, with the loading screen; the archive gets ready behind it
+    await Promise.all([win.loadFile(uiFile("titlebar.html")), menu.webContents.loadFile(uiFile("menu.html")),
+      intro.webContents.loadFile(uiFile("splash.html"))]);
     layout();
-  });
-  view.webContents.on("leave-html-full-screen", () => {
-    htmlFull = false;
-    if (wentFull) { wentFull = false; win.setFullScreen(false); }
+    win.maximize();
+    win.show();
     layout();
-  });
-  view.webContents.on("page-title-updated", (e, t) => { siteTitle = t; win.setTitle(t || "مدار"); sendChrome(); });
-  // links to other sites open in the normal browser, never inside the app
-  view.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
-  view.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(`http://127.0.0.1:${port}`)) { e.preventDefault(); shell.openExternal(url); } });
+    const shownAt = Date.now();
+    if (onShown) onShown();
 
-  await Promise.all([win.loadFile(uiFile("titlebar.html")), menu.webContents.loadFile(uiFile("menu.html"))]);
-  layout();
-  await view.webContents.loadURL(`http://127.0.0.1:${port}/`);
-  win.maximize();
-  win.show();
-  layout();
-  view.webContents.focus();
-  // quiet check: if the site has something new, offer the update
-  setTimeout(() => quietCheck(), 4000);
+    // 2. the embedded server and the site
+    const dir = dataDir();
+    await startServer();
+    const s = sessionFor(dir);
+    view = new WebContentsView({
+      webPreferences: {
+        preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: false,
+        additionalArguments: [`--madar-session=${Buffer.from(JSON.stringify(s)).toString("base64")}`],
+      },
+    });
+    view.setBackgroundColor(THEMES[theme].bg);
+    if (win.isDestroyed()) { view.webContents.close(); return; }     // closed while loading
+    win.contentView.addChildView(view, 0);             // under the menu and the loading screen
+    site = view;
+    shortcuts(view.webContents);
+
+    // a video going full screen covers the title bar too
+    let wentFull = false;
+    view.webContents.on("enter-html-full-screen", () => {
+      htmlFull = true; closeMenu();
+      if (!win.isFullScreen()) { wentFull = true; win.setFullScreen(true); }
+      layout();
+    });
+    view.webContents.on("leave-html-full-screen", () => {
+      htmlFull = false;
+      if (wentFull) { wentFull = false; win.setFullScreen(false); }
+      layout();
+    });
+    view.webContents.on("page-title-updated", (e, t) => { siteTitle = t; win.setTitle(t || APP_NAME); sendChrome(); });
+    // links to other sites open in the normal browser, never inside the app
+    view.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
+    view.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(`http://127.0.0.1:${port}`)) { e.preventDefault(); shell.openExternal(url); } });
+
+    layout();
+    await view.webContents.loadURL(`http://127.0.0.1:${port}/`);
+    await painted(view.webContents);
+
+    // 3. open from the golden dot into the archive
+    await sleep(Math.max(0, SPLASH_MIN - (Date.now() - shownAt)));
+    await leaveSplash();
+    if (!win.isDestroyed()) view.webContents.focus();
+    // quiet check: if the site has something new, offer the update
+    setTimeout(() => quietCheck(), 3000);
+  } catch (e) {
+    if (quitting || win.isDestroyed()) return;
+    // the setup window opens before this one goes, so the app doesn't quit under the error message
+    mainWin = null; site = null; pop = null; splash = null;
+    openUi("setup.html");
+    win.destroy();
+    dialog.showErrorBox(APP_NAME, "اجرای اپ انجام نشد: " + (e && e.message));
+  }
+}
+// resolves once the site has drawn its first screen (or after a while, whatever it shows)
+async function painted(wc) {
+  for (let i = 0; i < 60 && wc && !wc.isDestroyed(); i++) {
+    if (await wc.executeJavaScript("!!document.querySelector('.topbar,.login-screen')").catch(() => false)) break;
+    await sleep(150);
+  }
+  await sleep(250);
+}
+async function leaveSplash() {
+  const intro = splash, win = mainWin;
+  if (!intro || !win || win.isDestroyed()) return;
+  intro.webContents.send("splash", "out");
+  await sleep(SPLASH_OUT);
+  if (win.isDestroyed()) return;
+  win.contentView.removeChildView(intro);
+  intro.webContents.close();
+  if (splash === intro) splash = null;
 }
 function layout() {
-  if (!mainWin || mainWin.isDestroyed() || !site || !pop) return;
+  if (!mainWin || mainWin.isDestroyed()) return;
   const [width, height] = mainWin.getContentSize();
   const top = htmlFull || mainWin.isFullScreen() ? 0 : BAR;
   const bounds = { x: 0, y: top, width, height: Math.max(0, height - top) };
-  site.setBounds(bounds);
-  pop.setBounds(bounds);
+  for (const v of [site, pop, splash]) if (v) v.setBounds(bounds);
 }
 
 const UI_SIZE = { "setup.html": [600, 760], "sync.html": [600, 580] };
@@ -164,7 +214,7 @@ function openUi(page, opts = {}) {
   if (uiWin) { uiWin.setContentSize(w, h + UI_BAR); uiWin.loadFile(uiFile(page)); uiWin.focus(); return uiWin; }
   uiWin = new BrowserWindow({
     width: opts.width || w, height: opts.height || h + UI_BAR, useContentSize: true, resizable: false, minimizable: true, maximizable: false,
-    parent: mainWin || undefined, modal: false, backgroundColor: "#12151c", title: "مدار",
+    parent: mainWin || undefined, modal: false, backgroundColor: "#12151c", title: APP_NAME,
     titleBarStyle: "hidden", titleBarOverlay: { color: "#12151c", symbolColor: "#eceef3", height: UI_BAR - 1 },
     webPreferences: { preload: path.join(__dirname, "ui-preload.js"), contextIsolation: true },
   });
@@ -229,11 +279,11 @@ function closeMenu() {
   pop.webContents.send("menu", null);
   pop.setVisible(false);
   sendChrome();
-  site.webContents.focus();
+  if (site) site.webContents.focus();
 }
 ipcMain.handle("chrome-state", () => chromeState());
 ipcMain.handle("menu-toggle", (e, { which, x, hover }) => {
-  if (!pop || !MENUS[which] || (hover && !openMenu)) return;
+  if (!pop || splash || !MENUS[which] || (hover && !openMenu)) return;
   if (openMenu === which) { if (!hover) closeMenu(); return; }
   openMenu = which;
   pop.webContents.send("menu", { items: MENUS[which], x, theme });
@@ -270,7 +320,7 @@ ipcMain.handle("state", () => {
   };
 });
 ipcMain.handle("pick-folder", async () => {
-  const r = await dialog.showOpenDialog(uiWin, { title: "فولدر دیتای مدار", properties: ["openDirectory", "createDirectory"] });
+  const r = await dialog.showOpenDialog(uiWin, { title: "فولدر دیتای ره‌آورد", properties: ["openDirectory", "createDirectory"] });
   if (r.canceled || !r.filePaths[0]) return null;
   const dir = r.filePaths[0];
   const cfg = readJSON(path.join(dir, "app.json"));
@@ -278,12 +328,12 @@ ipcMain.handle("pick-folder", async () => {
 });
 // a folder that already holds data (e.g. copied from a hard disk): just use it
 ipcMain.handle("use-folder", async (e, dir) => {
-  if (!hasData(dir)) throw new Error("این فولدر دیتای مدار ندارد");
+  if (!hasData(dir)) throw new Error("این فولدر دیتای ره‌آورد ندارد");
   const s = readJSON(settingsFile()) || {};
   writeJSON(settingsFile(), { ...s, dataDir: dir });
   if (mainWin) { await stopServer(); mainWin.destroy(); mainWin = null; }
-  await openMain();                 // open the archive first, then close this window (else the app would quit)
-  if (uiWin) uiWin.close();
+  // the archive window opens first (else the app would quit), then this one gets out of the loading screen's way
+  await openMain({ onShown: () => { if (uiWin) uiWin.close(); } });
   return true;
 });
 // an empty folder: connect with the site account, then a full download
@@ -312,13 +362,17 @@ ipcMain.handle("run-sync", async () => {
     });
     lastPlan = null;
     if (r.ok) {
-      if (mainWin) { await startServer(); await site.webContents.loadURL(`http://127.0.0.1:${port}/`); }
+      if (mainWin && site) { await startServer(); await site.webContents.loadURL(`http://127.0.0.1:${port}/`); }
     }
     return r;
   } finally { syncCtl = null; }
 });
 ipcMain.handle("cancel-sync", () => { if (syncCtl) syncCtl.abort(); return true; });
-ipcMain.handle("open-app", async () => { if (!mainWin) await openMain(); if (uiWin) uiWin.close(); return true; });
+ipcMain.handle("open-app", async () => {
+  if (mainWin) { if (uiWin) uiWin.close(); }
+  else await openMain({ onShown: () => { if (uiWin) uiWin.close(); } });
+  return true;
+});
 ipcMain.handle("close-ui", () => { if (uiWin) uiWin.close(); return true; });
 
 /* ---------------- lifecycle ---------------- */
@@ -326,8 +380,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   nativeTheme.themeSource = "dark";
   if (hasData(dataDir())) {
-    try { await openMain(); }
-    catch (e) { dialog.showErrorBox("مدار", "اجرای اپ انجام نشد: " + (e && e.message)); openUi("setup.html"); }
+    await openMain();
   } else {
     openUi("setup.html");
   }

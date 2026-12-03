@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ActTitle from "./ActTitle.jsx";
 import {
-  Play, Pause, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft, Edit3, Film, Check, Clapperboard, Rows3, PanelsLeftBottom,
+  Play, Pause, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft, Edit3, Film, Check, Clapperboard, Rows3, PanelsLeftBottom, Orbit,
 } from "lucide-react";
 import { api } from "../api";
 import { toFa, formatJalaliMonth } from "../jalali";
@@ -9,6 +9,7 @@ import { gradFor } from "./ProjectPage.jsx";
 import { heroDelayMs, ThumbImg } from "./Lazy.jsx";
 import { VodRow } from "./Vod.jsx";
 import SmartVideo from "./SmartVideo.jsx";
+import OrbitView from "./OrbitView.jsx";
 import { EmptyState } from "./States.jsx";
 
 /* =====================================================================
@@ -16,15 +17,17 @@ import { EmptyState } from "./States.jsx";
      cinema  — هیروی تمام‌صفحه با تیزر، پیشرفت خودکار و فیلم‌استریپ (حالت ارائه)
      rows    — هر فعالیت یک ردیف VOD؛ تیزر با رفتن موس روی کارتش پخش می‌شود
      panels  — پرده‌های بازشونده؛ پرده‌ای که موس رویش است باز می‌شود و تیزرش پخش می‌شود
+     ring    — «مدار»: کارت فعالیت‌ها روی حلقهٔ سه‌بعدی چرخان (همان صحنهٔ لندینگ)
    ===================================================================== */
 
 export const STAGE_MODES = [
   { key: "cinema", label: "سینما", hint: "هیرو و فیلم‌استریپ", icon: Clapperboard },
   { key: "rows", label: "ردیف‌ها", hint: "هر فعالیت یک ردیف", icon: Rows3 },
   { key: "panels", label: "پرده‌ها", hint: "پنل‌های بازشونده", icon: PanelsLeftBottom },
+  { key: "ring", label: "مدار", hint: "کارت‌های چرخان سه‌بعدی", icon: Orbit },
 ];
 // مقدارهای قدیمی تم (orbit/square/card) «انتخاب صریح» حساب نمی‌شوند؛ نمای پیش‌فرض سایت اعمال می‌شود
-export const normalizeStageMode = (m) => (["cinema", "rows", "panels"].includes(m) ? m : null);
+export const normalizeStageMode = (m) => (["cinema", "rows", "panels", "ring"].includes(m) ? m : null);
 
 const rangeText = (p) =>
   p.start_date
@@ -332,6 +335,7 @@ export default function HomeStage({ view, items, onOpen, onOpenWork, canEdit = (
     <section className="hs" data-view={view} aria-label="فعالیت‌ها">
       {view === "rows" ? <RowsMode {...common} typeLabel={typeLabel} />
         : view === "panels" ? <Panels {...common} />
+        : view === "ring" ? <OrbitView {...common} rangeText={rangeText} autoplay={autoplay} />
         : <Cinema {...common} autoplay={autoplay} />}
     </section>
   );

@@ -132,6 +132,11 @@ export const api = {
   similar: (id) => get(`/api/works/${id}/similar`),
   getShareLink: (workId) => send("POST")(`/api/works/${workId}/share`, {}),
   revokeShareLink: (workId) => del(`/api/works/${workId}/share`),
+  // صفحهٔ نخست پیش از ورود
+  publicLanding: () => fetch("/api/public/landing").then(j),
+  landing: () => get("/api/landing"),
+  landingCandidates: (q) => get("/api/landing/candidates?q=" + encodeURIComponent(q || "")),
+  saveLanding: (patch) => send("PUT")("/api/landing", patch),
   publicWork: (token) => fetch("/api/public/works/" + encodeURIComponent(token)).then(j),
 
   upload: (file) => {

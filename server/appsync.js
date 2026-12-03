@@ -83,6 +83,7 @@ function registerOnline(app, { db, getUP, getHlsDir, isRestricted, visibleTempla
         s.prepare("UPDATE templates SET hidden=0").run();
         s.prepare("UPDATE works SET share_token=NULL").run();
         s.prepare("DELETE FROM user_permissions").run();
+        s.prepare("DELETE FROM settings WHERE key LIKE 'landing_%'").run();   // انتخاب‌های صفحهٔ عمومی به کار اپ نمی‌آید
         s.prepare("DELETE FROM users WHERE id<>?").run(user.id);
         // the same password keeps working on the copy; the copy is view-only
         s.prepare("UPDATE users SET role='viewer', owner=0 WHERE id=?").run(user.id);
