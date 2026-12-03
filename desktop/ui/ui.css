@@ -1,12 +1,13 @@
-@font-face{font-family:'IRANSans';font-weight:300;font-style:normal;font-display:block;src:url('fonts/IRANSans-Light.ttf') format('truetype')}
-@font-face{font-family:'IRANSans';font-weight:400;font-style:normal;font-display:block;src:url('fonts/IRANSans-Regular.ttf') format('truetype')}
-@font-face{font-family:'IRANSans';font-weight:500;font-style:normal;font-display:block;src:url('fonts/IRANSans-Medium.ttf') format('truetype')}
-@font-face{font-family:'IRANSans';font-weight:700;font-style:normal;font-display:block;src:url('fonts/IRANSans-Bold.ttf') format('truetype')}
+@import url("fonts.css");
 :root{--bg:#12151c;--panel:#1a1e27;--line:#2a2f3b;--ink:#eceef3;--muted:#9aa1b1;--gold:#e8b04a;--ok:#3fae6a;--bad:#e0675a}
 *{box-sizing:border-box}
 input,select,button,textarea{font-family:inherit}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.9 "IRANSans",Tahoma,sans-serif}
-body{direction:rtl;padding:26px 28px}
+body{direction:rtl;padding:58px 28px 26px}
+/* نوار عنوان خود اپ (دکمه‌های پنجره را ویندوز روی سمت راستش می‌کشد) */
+.winbar{position:fixed;top:0;left:0;right:0;height:38px;display:flex;direction:ltr;align-items:center;gap:9px;padding:0 14px;background:var(--bg);border-bottom:1px solid rgba(255,255,255,.06);-webkit-app-region:drag;user-select:none}
+.winbar img{width:18px;height:18px}
+.winbar span{font-size:12.5px;color:var(--muted)}
 h1{font-size:19px;margin:0 0 4px;font-weight:700;line-height:1.6}
 p{margin:6px 0}
 .muted{color:var(--muted);font-size:13px}
@@ -30,4 +31,8 @@ button:disabled{opacity:.5;cursor:default}
 .bar>span{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:13px}
 .stats b{font-variant-numeric:tabular-nums}
+.row.pair{flex-wrap:nowrap}
+.row.pair>div{flex:1}
+.row.quality label{margin:0}
+.row.quality select{width:auto;min-width:210px}
 .hidden{display:none!important}

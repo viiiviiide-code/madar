@@ -3,7 +3,7 @@
      وگرنه با نام کاربری و رمز سایت وصل می‌شود و همه‌چیز دانلود می‌شود.
    - سرور خود سایت (همان کد) با حالت آفلاین روی 127.0.0.1 اجرا می‌شود و پنجره آن را نشان می‌دهد.
    - «به‌روزرسانی از سرور»: فقط تغییرات را می‌گیرد؛ هر بار که اپ باز شود هم بی‌صدا بررسی می‌کند. */
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, dialog, ipcMain, nativeTheme, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const net = require("net");
@@ -24,6 +24,12 @@ const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 
 let mainWin = null, uiWin = null, server = null, port = 0, quitting = false;
 let syncCtl = null, lastPlan = null;
+// the main window: its own page is the title bar; the site and the dropdown menu are views on top of it
+let site = null, pop = null, theme = "dark", siteTitle = "", htmlFull = false, openMenu = null;
+const BAR = 40, UI_BAR = 38;
+const THEMES = { dark: { bg: "#080A0F", ink: "#EDEEF3" }, light: { bg: "#EDEFF4", ink: "#171C2B" } };
+const overlay = () => ({ color: THEMES[theme].bg, symbolColor: THEMES[theme].ink, height: BAR - 1 });
+const uiFile = (name) => path.join(__dirname, "ui", name);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => { const w = mainWin || uiWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
@@ -56,7 +62,6 @@ async function startServer() {
     env: {
       ...process.env, PORT: String(port), MADAR_OFFLINE: "1", HLS_ENABLED: "0", HLS_AUTO_BACKFILL: "0",
       DB_PATH: path.join(dir, "madar.db"), UPLOADS_DIR: path.join(dir, "uploads"), WEB_DIST, JWT_SECRET: cfg.jwtSecret,
-      ...(packaged ? { NODE_PATH: path.join(SERVER_DIR, "_modules") } : {}),   // see prepare.js
     },
   });
   const died = new Promise((_, reject) => server.once("exit", (code) => reject(new Error(
@@ -86,63 +91,166 @@ async function openMain() {
   const dir = dataDir();
   await startServer();
   const s = sessionFor(dir);
-  mainWin = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: "#0d0f14", title: "مدار",
+  htmlFull = false; openMenu = null;
+  const chromePrefs = { preload: path.join(__dirname, "ui-preload.js"), contextIsolation: true };
+  const win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: THEMES[theme].bg, title: "مدار",
+    titleBarStyle: "hidden", titleBarOverlay: overlay(), webPreferences: chromePrefs,
+  });
+  const view = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: false,
       additionalArguments: [`--madar-session=${Buffer.from(JSON.stringify(s)).toString("base64")}`],
     },
   });
-  mainWin.once("ready-to-show", () => { mainWin.maximize(); mainWin.show(); });
-  mainWin.on("closed", () => { mainWin = null; });
+  const menu = new WebContentsView({ webPreferences: { ...chromePrefs, transparent: true } });
+  view.setBackgroundColor(THEMES[theme].bg);
+  menu.setBackgroundColor("#00000000");
+  menu.setVisible(false);
+  win.contentView.addChildView(view);
+  win.contentView.addChildView(menu);
+  mainWin = win; site = view; pop = menu;
+
+  for (const ev of ["resize", "maximize", "unmaximize", "restore", "enter-full-screen", "leave-full-screen"]) win.on(ev, layout);
+  win.on("move", closeMenu);
+  win.on("blur", closeMenu);
+  win.on("focus", () => { if (!openMenu) view.webContents.focus(); });
+  win.on("page-title-updated", (e) => e.preventDefault());
+  win.on("closed", () => {
+    for (const v of [view, menu]) if (v.webContents && !v.webContents.isDestroyed()) v.webContents.close();
+    if (mainWin === win) { mainWin = null; site = null; pop = null; openMenu = null; }
+  });
+  for (const wc of [win.webContents, view.webContents, menu.webContents]) shortcuts(wc);
+
+  // a video going full screen covers the title bar too
+  let wentFull = false;
+  view.webContents.on("enter-html-full-screen", () => {
+    htmlFull = true; closeMenu();
+    if (!win.isFullScreen()) { wentFull = true; win.setFullScreen(true); }
+    layout();
+  });
+  view.webContents.on("leave-html-full-screen", () => {
+    htmlFull = false;
+    if (wentFull) { wentFull = false; win.setFullScreen(false); }
+    layout();
+  });
+  view.webContents.on("page-title-updated", (e, t) => { siteTitle = t; win.setTitle(t || "مدار"); sendChrome(); });
   // links to other sites open in the normal browser, never inside the app
-  mainWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
-  mainWin.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(`http://127.0.0.1:${port}`)) { e.preventDefault(); shell.openExternal(url); } });
-  await mainWin.loadURL(`http://127.0.0.1:${port}/`);
-  buildMenu();
+  view.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  view.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(`http://127.0.0.1:${port}`)) { e.preventDefault(); shell.openExternal(url); } });
+
+  await Promise.all([win.loadFile(uiFile("titlebar.html")), menu.webContents.loadFile(uiFile("menu.html"))]);
+  layout();
+  await view.webContents.loadURL(`http://127.0.0.1:${port}/`);
+  win.maximize();
+  win.show();
+  layout();
+  view.webContents.focus();
   // quiet check: if the site has something new, offer the update
   setTimeout(() => quietCheck(), 4000);
 }
+function layout() {
+  if (!mainWin || mainWin.isDestroyed() || !site || !pop) return;
+  const [width, height] = mainWin.getContentSize();
+  const top = htmlFull || mainWin.isFullScreen() ? 0 : BAR;
+  const bounds = { x: 0, y: top, width, height: Math.max(0, height - top) };
+  site.setBounds(bounds);
+  pop.setBounds(bounds);
+}
+
 const UI_SIZE = { "setup.html": [600, 760], "sync.html": [600, 580] };
 function openUi(page, opts = {}) {
   const [w, h] = UI_SIZE[page] || [560, 520];
-  if (uiWin) { uiWin.setContentSize(w, h); uiWin.loadFile(path.join(__dirname, "ui", page)); uiWin.focus(); return uiWin; }
+  if (uiWin) { uiWin.setContentSize(w, h + UI_BAR); uiWin.loadFile(uiFile(page)); uiWin.focus(); return uiWin; }
   uiWin = new BrowserWindow({
-    width: opts.width || w, height: opts.height || h, useContentSize: true, resizable: false, minimizable: true, maximizable: false,
-    parent: mainWin || undefined, modal: false, backgroundColor: "#12151c", title: "مدار", autoHideMenuBar: true,
+    width: opts.width || w, height: opts.height || h + UI_BAR, useContentSize: true, resizable: false, minimizable: true, maximizable: false,
+    parent: mainWin || undefined, modal: false, backgroundColor: "#12151c", title: "مدار",
+    titleBarStyle: "hidden", titleBarOverlay: { color: "#12151c", symbolColor: "#eceef3", height: UI_BAR - 1 },
     webPreferences: { preload: path.join(__dirname, "ui-preload.js"), contextIsolation: true },
   });
   uiWin.on("closed", () => { uiWin = null; if (!mainWin && !quitting && !hasData(dataDir())) app.quit(); });
-  uiWin.loadFile(path.join(__dirname, "ui", page));
+  uiWin.loadFile(uiFile(page));
   return uiWin;
 }
 const sendUi = (ch, data) => { if (uiWin && !uiWin.isDestroyed()) uiWin.webContents.send(ch, data); };
 
-function buildMenu() {
-  const tpl = [
-    {
-      label: "مدار",
-      submenu: [
-        { label: "به‌روزرسانی از سرور…", accelerator: "CmdOrCtrl+U", click: () => openUi("sync.html") },
-        { label: "باز کردن فولدر دیتا", click: () => shell.openPath(dataDir()) },
-        { label: "تغییر فولدر دیتا…", click: () => openUi("setup.html") },
-        { type: "separator" },
-        { label: "خروج", role: "quit" },
-      ],
-    },
-    {
-      label: "نمایش",
-      submenu: [
-        { label: "تمام‌صفحه", accelerator: "F11", click: () => mainWin && mainWin.setFullScreen(!mainWin.isFullScreen()) },
-        { label: "بارگذاری دوباره", accelerator: "F5", click: () => mainWin && mainWin.reload() },
-        { type: "separator" },
-        { label: "بزرگ‌نمایی", role: "zoomIn" }, { label: "کوچک‌نمایی", role: "zoomOut" }, { label: "اندازهٔ عادی", role: "resetZoom" },
-        ...(packaged ? [] : [{ type: "separator" }, { role: "toggleDevTools" }]),
-      ],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+/* ---------------- title bar menus (drawn by the app, so they match the site) ---------------- */
+const MENUS = {
+  app: [
+    { id: "sync", label: "به‌روزرسانی از سرور", icon: "refresh", key: "Ctrl+U" },
+    { id: "folder", label: "باز کردن فولدر دیتا", icon: "folder" },
+    { id: "change", label: "تغییر فولدر دیتا", icon: "swap" },
+    "-",
+    { id: "quit", label: "خروج", icon: "power" },
+  ],
+  view: [
+    { id: "full", label: "تمام‌صفحه", icon: "full", key: "F11" },
+    { id: "reload", label: "بارگذاری دوباره", icon: "reload", key: "F5" },
+    "-",
+    { id: "zoomIn", label: "بزرگ‌نمایی", icon: "plus", key: "Ctrl +" },
+    { id: "zoomOut", label: "کوچک‌نمایی", icon: "minus", key: "Ctrl −" },
+    { id: "zoomReset", label: "اندازهٔ عادی", icon: "one", key: "Ctrl 0" },
+    ...(packaged ? [] : ["-", { id: "devtools", label: "DevTools", icon: "code", key: "F12" }]),
+  ],
+};
+const zoom = (step) => { if (site) site.webContents.setZoomLevel(step ? Math.max(-3, Math.min(4, site.webContents.getZoomLevel() + step)) : 0); };
+const ACTIONS = {
+  sync: () => openUi("sync.html"),
+  folder: () => shell.openPath(dataDir()),
+  change: () => openUi("setup.html"),
+  quit: () => app.quit(),
+  full: () => mainWin && mainWin.setFullScreen(!mainWin.isFullScreen()),
+  reload: () => site && site.webContents.reload(),
+  zoomIn: () => zoom(0.5), zoomOut: () => zoom(-0.5), zoomReset: () => zoom(0),
+  devtools: () => site && site.webContents.toggleDevTools(),
+};
+// keyboard shortcuts, by physical key so they also work with the Persian layout
+function shortcuts(wc) {
+  wc.on("before-input-event", (e, i) => {
+    if (i.type !== "keyDown") return;
+    const ctrl = i.control || i.meta, is = (...codes) => codes.includes(i.code);
+    if (i.key === "Escape" && openMenu) { e.preventDefault(); closeMenu(); return; }
+    const id = ctrl && is("KeyU") ? "sync"
+      : is("F11") ? "full"
+      : is("F5") || (ctrl && is("KeyR")) ? "reload"
+      : ctrl && is("Equal", "NumpadAdd") ? "zoomIn"
+      : ctrl && is("Minus", "NumpadSubtract") ? "zoomOut"
+      : ctrl && is("Digit0", "Numpad0") ? "zoomReset"
+      : !packaged && is("F12") ? "devtools" : null;
+    if (id) { e.preventDefault(); closeMenu(); ACTIONS[id](); }
+  });
 }
+const chromeState = () => ({ theme, title: siteTitle, open: openMenu });
+const sendChrome = () => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("chrome", chromeState()); };
+function closeMenu() {
+  if (!openMenu) return;
+  openMenu = null;
+  if (!mainWin || mainWin.isDestroyed() || !pop) return;
+  pop.webContents.send("menu", null);
+  pop.setVisible(false);
+  sendChrome();
+  site.webContents.focus();
+}
+ipcMain.handle("chrome-state", () => chromeState());
+ipcMain.handle("menu-toggle", (e, { which, x, hover }) => {
+  if (!pop || !MENUS[which] || (hover && !openMenu)) return;
+  if (openMenu === which) { if (!hover) closeMenu(); return; }
+  openMenu = which;
+  pop.webContents.send("menu", { items: MENUS[which], x, theme });
+  pop.setVisible(true);
+  pop.webContents.focus();
+  sendChrome();
+});
+ipcMain.handle("menu-close", () => closeMenu());
+ipcMain.handle("menu-run", (e, id) => { closeMenu(); if (ACTIONS[id]) ACTIONS[id](); });
+ipcMain.on("site-theme", (e, t) => {
+  if (!mainWin || !site || e.sender !== site.webContents) return;
+  theme = t === "light" ? "light" : "dark";
+  nativeTheme.themeSource = theme;
+  mainWin.setTitleBarOverlay(overlay());
+  mainWin.setBackgroundColor(THEMES[theme].bg);
+  sendChrome();
+});
 
 async function quietCheck() {
   try {
@@ -204,7 +312,7 @@ ipcMain.handle("run-sync", async () => {
     });
     lastPlan = null;
     if (r.ok) {
-      if (mainWin) { await startServer(); await mainWin.loadURL(`http://127.0.0.1:${port}/`); }
+      if (mainWin) { await startServer(); await site.webContents.loadURL(`http://127.0.0.1:${port}/`); }
     }
     return r;
   } finally { syncCtl = null; }
@@ -216,6 +324,7 @@ ipcMain.handle("close-ui", () => { if (uiWin) uiWin.close(); return true; });
 /* ---------------- lifecycle ---------------- */
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
+  nativeTheme.themeSource = "dark";
   if (hasData(dataDir())) {
     try { await openMain(); }
     catch (e) { dialog.showErrorBox("مدار", "اجرای اپ انجام نشد: " + (e && e.message)); openUi("setup.html"); }

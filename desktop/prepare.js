@@ -18,8 +18,8 @@ fs.cpSync(path.join(ROOT, "server"), path.join(OUT, "server"), {
   filter: (src) => !SKIP.has(path.basename(src)) && !/\.db(-wal|-shm)?$/.test(src),
 });
 if (fs.existsSync(path.join(OUT, "server", ".env"))) throw new Error(".env must never be bundled");
-// electron-builder never copies folders named node_modules into extra resources — ship them under
-// another name; the app points Node at it with NODE_PATH
+// electron-builder skips a folder named node_modules in extra resources: ship it under another
+// name (afterpack.js renames it back inside the packaged app)
 fs.renameSync(path.join(OUT, "server", "node_modules"), path.join(OUT, "server", "_modules"));
 
 // 2. the site, freshly built

@@ -1,7 +1,7 @@
 {
   "name": "madar-desktop",
   "productName": "Madar",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "آرشیو مدار — نسخهٔ آفلاین ویندوز",
   "private": true,
   "main": "main.js",
@@ -15,6 +15,7 @@
   },
   "build": {
     "appId": "ir.vivide.madar.desktop",
+    "afterPack": "./afterpack.js",
     "productName": "Madar",
     "directories": { "output": "release", "buildResources": "build" },
     "files": ["main.js", "sync.js", "token.js", "preload.js", "ui-preload.js", "ui/**", "package.json"],

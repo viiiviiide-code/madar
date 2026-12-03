@@ -1,0 +1,30 @@
+@import url("fonts.css");
+/* نوار عنوان و منوهای اپ؛ رنگ‌ها همان رنگ‌های سایت */
+:root{--bg:#080A0F;--panel:#11141C;--line:rgba(255,255,255,.1);--soft:rgba(255,255,255,.06);--hover:rgba(255,255,255,.07);--ink:#EDEEF3;--muted:#9298AA;--gold:#E8B04B;--gold-soft:rgba(232,176,75,.13);--shadow:rgba(0,0,0,.75)}
+:root[data-theme="light"]{--bg:#EDEFF4;--panel:#FFFFFF;--line:#D5DAE6;--soft:rgba(20,30,60,.08);--hover:rgba(20,30,60,.06);--ink:#171C2B;--muted:#505A70;--gold:#A86E0C;--gold-soft:rgba(168,110,12,.11);--shadow:rgba(40,55,90,.35)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;user-select:none;font:13px/1.6 "IRANSans",Tahoma,sans-serif;color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:default;outline:none}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- نوار عنوان ---------- */
+body.bar{background:var(--bg)}
+.titlebar{position:fixed;top:0;left:0;right:0;height:40px;display:flex;direction:ltr;align-items:center;gap:4px;padding:0 12px;border-bottom:1px solid var(--soft);-webkit-app-region:drag}
+.titlebar .logo{width:19px;height:19px;margin-inline-end:8px}
+.titlebar .mbtn{-webkit-app-region:no-drag;height:28px;padding:0 12px;border-radius:8px;font-weight:500;color:var(--muted);transition:background .18s,color .18s}
+.titlebar .mbtn:hover,.titlebar .mbtn:focus-visible{background:var(--hover);color:var(--ink)}
+.titlebar .mbtn.on{background:var(--gold-soft);color:var(--gold)}
+.titlebar .title{position:absolute;left:230px;right:230px;text-align:center;direction:rtl;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+
+/* ---------- منوی بازشو ---------- */
+body.pop{background:transparent}
+.menu{position:absolute;top:4px;width:262px;padding:6px;direction:rtl;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 38px -16px var(--shadow);animation:in .16s cubic-bezier(.22,1,.36,1)}
+@keyframes in{from{opacity:0;transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}
+.menu button{width:100%;height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;text-align:start}
+.menu button svg{color:var(--muted)}
+.menu button:hover,.menu button:focus{background:var(--gold-soft);color:var(--gold)}
+.menu button:hover svg,.menu button:focus svg{color:var(--gold)}
+.menu .label{flex:1}
+.menu kbd{font:500 11px/1 "Segoe UI",sans-serif;direction:ltr;color:var(--muted);letter-spacing:.02em}
+.menu hr{border:0;border-top:1px solid var(--soft);margin:5px 8px}

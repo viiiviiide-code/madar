@@ -9,3 +9,11 @@ try {
     localStorage.setItem("madar_admin_view_mode", "0");
   }
 } catch {}
+
+// رنگ نوار عنوان اپ با تم روشن/تیرهٔ سایت هماهنگ می‌ماند
+const { ipcRenderer } = require("electron");
+window.addEventListener("DOMContentLoaded", () => {
+  const send = () => ipcRenderer.send("site-theme", document.documentElement.getAttribute("data-theme") || "dark");
+  new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  send();
+});
