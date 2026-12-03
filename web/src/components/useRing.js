@@ -44,7 +44,7 @@ export function useRing({ slots, calm, draw }) {
     to(target) { const st = s.current; st.target = target; if (calm) { st.pos = target; st.vel = 0; } wake(); },
     step(k) { this.to(Math.round(s.current.target) + k); },
     toSlot(i) { const st = s.current; this.to(Math.round(st.pos) + Math.round(wrap(i - Math.round(st.pos), slots))); },
-    spinIn(from) { const st = s.current; if (!calm) { st.pos = from; st.vel = 0; } this.to(0); },
+    spinIn(from, to = 0) { const st = s.current; if (!calm) { st.pos = from; st.vel = 0; } this.to(to); },
     hold(pos) { const st = s.current; st.held = true; st.pos = pos; wake(); },
     release(vel) { const st = s.current; st.held = false; st.vel = vel; this.to(Math.round(st.pos + vel * 0.22)); },
     look(x, y) { if (calm) return; s.current.mx = x; s.current.my = y; wake(); },

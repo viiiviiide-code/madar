@@ -42,8 +42,14 @@ const dataDir = () => (readJSON(settingsFile()) || {}).dataDir || null;
 const hasData = (dir) => !!dir && fs.existsSync(path.join(dir, "app.json")) && fs.existsSync(path.join(dir, "madar.db"));
 
 /* ---------------- embedded server ---------------- */
-function freePort() {
-  return new Promise((resolve) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+// the same port every time when it's free: the site keeps the visitor's choices (view mode, …) per address
+const PORT_PREFERRED = Number(process.env.MADAR_PORT) || 47615;
+function freePort(want = PORT_PREFERRED) {
+  return new Promise((resolve) => {
+    const s = net.createServer();
+    s.once("error", () => resolve(freePort(0)));                    // taken: any free one
+    s.listen(want, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); });
+  });
 }
 function waitReady(p, ms = 20000) {
   const t0 = Date.now();

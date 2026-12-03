@@ -4,7 +4,8 @@ import { wrap } from "./useRing.js";
 import { STEP_MS } from "./useOrbit.js";
 
 /* مدار و قاب‌ها. محتوای هر قاب را صفحه‌ای که از حلقه استفاده می‌کند می‌دهد.
-   onOpen: اگر داده شود، قابِ جلو هم دکمه است (ورود)؛ وگرنه فقط نمایش. */
+   onOpen: اگر داده شود، یک کلیک روی هر قاب (جلو یا کنار) واردش می‌شود؛
+   وگرنه کلیک روی قاب کناری آن را جلو می‌آورد و قابِ جلو فقط نمایش است. */
 export function OrbitRing({ orbit, items, slots, labelOf, onOpen, children }) {
   const n = items.length;
   if (!orbit.geo || !n) return null;
@@ -15,11 +16,11 @@ export function OrbitRing({ orbit, items, slots, labelOf, onOpen, children }) {
         const item = items[i % n], isFront = i === orbit.front;
         const near = Math.abs(wrap(orbit.front - i, slots)) <= 1;
         const clickable = !isFront || !!onOpen;
-        const act = () => (isFront ? onOpen?.(item) : orbit.userPick(i));
+        const act = () => (onOpen ? onOpen(item) : orbit.userPick(i));
         return (
           <div key={i} ref={(el) => { orbit.cards.current[i] = el; }} className={`lp-card ${isFront ? "front" : ""}`}
             role={clickable ? "button" : "group"} tabIndex={near && clickable ? 0 : -1}
-            aria-label={isFront && onOpen ? `ورود به ${labelOf(item)}` : labelOf(item)} aria-hidden={!near}
+            aria-label={onOpen ? `ورود به ${labelOf(item)}` : labelOf(item)} aria-hidden={!near}
             onClick={clickable ? act : undefined}
             onKeyDown={(e) => { if (clickable && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) act(); } }}>
             {children(item, i, { isFront, near })}

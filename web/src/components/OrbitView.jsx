@@ -23,6 +23,12 @@ function Cover({ p, near }) {
     onFail={() => { if (url === p.teaser_url && p.cover_url) setNoFrame(true); else setBroken(url); }} />;
 }
 
+// آخرین فعالیتی که از روی مدار باز شده؛ بعد از «بازگشت» همان جلو است
+const LAST = "rahavard_ring_at";
+const lastIndex = (items) => {
+  try { return Math.max(0, items.findIndex((p) => String(p.id) === sessionStorage.getItem(LAST))); } catch { return 0; }
+};
+
 export default function OrbitView({ items, rangeText, onOpen, canEdit, onEdit, autoplay }) {
   const n = items.length;
   const slots = n < 2 ? n : n >= 8 ? n : n * Math.ceil(8 / n);     // یک فعالیت تکرار نمی‌شود
@@ -30,7 +36,9 @@ export default function OrbitView({ items, rangeText, onOpen, canEdit, onEdit, a
   const [paused, setPaused] = useState(calm || !autoplay);
   const [muted, setMuted] = useState(true);
   const [hover, setHover] = useState(false);
-  const orbit = useOrbit({ n, slots, fit: 0.44 });
+  const [start] = useState(() => lastIndex(items));
+  const orbit = useOrbit({ n, slots, fit: 0.44, start });
+  const open = (p) => { try { sessionStorage.setItem(LAST, String(p.id)); } catch {} onOpen(p.id); };
   const { front, userStep } = orbit;
   const cur = n ? items[front % n] : null;
   const { vid, live, setLive, video, onCanPlay } = useFrontVideo({ front, slots, paused, setMuted });
@@ -53,7 +61,7 @@ export default function OrbitView({ items, rangeText, onOpen, canEdit, onEdit, a
       <section {...orbit.stageProps} className={`lp-stage ${n > 1 ? "grab" : ""}`} aria-roledescription="carousel" aria-label="فعالیت‌ها"
         onPointerOver={(e) => { if (e.pointerType === "mouse") setHover(!!e.target.closest(".lp-card")); }}
         onPointerLeave={() => setHover(false)}>
-        <OrbitRing orbit={orbit} items={items} slots={slots} labelOf={labelOf} onOpen={(p) => onOpen(p.id)}>
+        <OrbitRing orbit={orbit} items={items} slots={slots} labelOf={labelOf} onOpen={open}>
           {(p, i, { isFront, near }) => (
             <>
               <span className="orb-ph" style={{ background: gradFor(p.id) }} />
@@ -76,7 +84,7 @@ export default function OrbitView({ items, rangeText, onOpen, canEdit, onEdit, a
         <div className="lp-caption">
           {cur?.sub ? <p key={cur.id}><span>{cur.sub}</span></p> : null}
         </div>
-        <button type="button" className="lp-enter" onClick={() => cur && onOpen(cur.id)}>ورود به فعالیت</button>
+        <button type="button" className="lp-enter" onClick={() => cur && open(cur)}>ورود به فعالیت</button>
         <div className="lp-nav">
           <OrbitControls orbit={orbit} items={items} slots={slots} labelOf={labelOf} auto={auto}
             paused={paused} setPaused={setPaused} muted={muted} setMuted={setMuted} />

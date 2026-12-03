@@ -115,6 +115,7 @@ export default function App() {
   const [sidebar, setSidebar] = useState(false);
   const [mode, setMode] = useState(() => modeFromView(viewFromLocation()));   // {type:'date'} | {type:'template', id, label}
   const [homeTool, setHomeTool] = useState(null);        // null|'define'|'template'|'settings'
+  const openedFromHome = useRef(null);                   // فعالیتی که از خود صفحهٔ اول باز شده
   const [actOpen, setActOpen] = useState(true);          // "untemplated" activities list collapsed/expanded
   const [expandedTpl, setExpandedTpl] = useState({});    // per-template nested-activities expand state
   const [scrolled, setScrolled] = useState(false);   // هدر روی هیرو شفاف است و با اسکرول جامد می‌شود
@@ -482,8 +483,8 @@ export default function App() {
             mode={mode} setMode={setMode}
             templates={templates} reloadTemplates={loadTemplates}
             homeTool={homeTool} setHomeTool={setHomeTool}
-            openProject={(id) => go({ name: "project", id })}
-            openWork={(id, workId) => go({ name: "work", id, workId })}
+            openProject={(id) => { openedFromHome.current = String(id); go({ name: "project", id }); }}
+            openWork={(id, workId) => { openedFromHome.current = String(id); go({ name: "work", id, workId }); }}
             openSidebar={() => setSidebar(true)}
             openReport={(tid, label) => go({ name: "report", tid, label })}
             onProjectsChanged={() => { loadProjects(); loadTemplates(); }}
@@ -504,6 +505,9 @@ export default function App() {
               // whatever activity is actually being viewed — landing directly on a
               // project link/refresh never carries this info in the URL otherwise,
               // which is what made "back" drop people on a blank/template-less page.
+              // Opened from a home page: "back" returns to that very page (and its view), not to the
+              // activity's own template.
+              if (openedFromHome.current === String(p.id)) return;
               if (p.template_id) {
                 const t = templates.find((x) => String(x.id) === String(p.template_id));
                 setMode({ type: "template", id: p.template_id, label: t?.label || "" });

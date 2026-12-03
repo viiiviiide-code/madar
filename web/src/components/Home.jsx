@@ -5,7 +5,7 @@ import {
   Layers, Edit3, Copy, ChevronDown, BarChart3, Lock, ArrowUpDown,
 } from "lucide-react";
 import ReorderActivities from "./ReorderActivities.jsx";
-import { api } from "../api";
+import { api, auth } from "../api";
 import {
   MONTHS, toFa, faToEn, jMonthStartISO, jMonthEndISO, formatJalaliMonth, formatJalali, jalaliToISO,
 } from "../jalali";
@@ -27,6 +27,15 @@ export const TEMPLATE_THEMES = [
   ...STAGE_MODES.map((m) => ({ key: m.key, label: `${m.label} — ${m.hint}` })),
 ];
 
+/* نمایی که کاربر دستی انتخاب کرده، روی همین دستگاه و برای هر تمپلیت جدا می‌ماند (برگشت از فعالیت،
+   رفرش و باز کردن دوباره). تنظیم تمپلیت فقط نمای اولیه است. */
+const viewKey = (scope) => `rahavard_view:${auth.getUser()?.username || ""}:${scope}`;
+const savedView = (scope) => {
+  try { return normalizeStageMode(localStorage.getItem(viewKey(scope))); } catch { return null; }
+};
+const saveView = (scope, k) => { try { localStorage.setItem(viewKey(scope), k); } catch {} };
+const forgetView = (scope) => { try { localStorage.removeItem(viewKey(scope)); } catch {} };
+
 export default function Home({
   settings, updateSetting, admin, isOwner, mode, setMode,
   templates, reloadTemplates, homeTool, setHomeTool, openProject, openWork, openSidebar, openReport,
@@ -40,17 +49,16 @@ export default function Home({
   const [tplEditTarget, setTplEditTarget] = useState(null);
   const [reorderOpen, setReorderOpen] = useState(false);
 
-  // نمای صفحهٔ اول: همیشه «پرده‌ها» وقتی صفحه باز می‌شود (ورود، لاگین، برگشت از صفحات دیگر).
-  // کاربر می‌تواند در همان بازدید حالت را عوض کند؛ ذخیره نمی‌شود و دفعهٔ بعد دوباره پرده‌هاست.
+  // نمای صفحه: انتخاب دستی کاربر؛ وگرنه نمای اولیهٔ تمپلیت؛ وگرنه «پرده‌ها»
   const scopeKey = isTemplate ? `tpl-${mode.id}` : isNone ? "all" : "date";
-  const [override, setOverride] = useState(null);
-  useEffect(() => { setOverride(null); }, [scopeKey]);
-  // استثنا: تمپلیتی که «مدار» را به‌عنوان نمای خودش انتخاب کرده، با مدار باز می‌شود
-  const view = override || (activeTemplate?.theme === "ring" ? "ring" : "panels");
+  const [override, setOverride] = useState(() => savedView(scopeKey));
+  useEffect(() => { setOverride(savedView(scopeKey)); }, [scopeKey, activeTemplate?.theme]);
+  const view = override || normalizeStageMode(activeTemplate?.theme) || "panels";
   // با عوض شدن نما، مرورگر نباید صفحه را (برای نگه داشتن پاورقی سر جایش) پایین بپراند
   const pickView = (k) => {
     const y = window.scrollY;
     setOverride(k);
+    saveView(scopeKey, k);
     requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
   };
 
@@ -469,6 +477,9 @@ function TemplatePanel({ templates, reload, onClose, flash, isOwner = false, onE
   const startEdit = (t) => { setEditId(t.id); setEdit({ label: t.label, from_date: t.from_date, to_date: t.to_date, theme: t.theme || "orbit", font: t.font || "Vazirmatn", hide_stats: t.hide_stats ? 1 : 0 }); };
   const saveEdit = async () => {
     try {
+      // مدیر نمای اولیهٔ تمپلیت را عوض کرده: روی دستگاه خودش هم همان دیده شود
+      const before = templates.find((t) => String(t.id) === String(editId));
+      if (before && before.theme !== edit.theme) forgetView(`tpl-${editId}`);
       await api.updateTemplate(editId, edit);
       setEditId(null); setEdit(null);
       await reload(); flash("ذخیره شد ✓");

@@ -29,7 +29,7 @@ function useGeometry(ref, fit) {
   return g;
 }
 
-export function useOrbit({ n, slots, leaving = false, fit = 0.42 }) {
+export function useOrbit({ n, slots, leaving = false, fit = 0.42, start = 0 }) {
   const calm = useCalm();
   const stage = useRef(null), ringEl = useRef(null), floorEl = useRef(null), cards = useRef([]);
   const geo = useGeometry(stage, fit);
@@ -62,7 +62,7 @@ export function useOrbit({ n, slots, leaving = false, fit = 0.42 }) {
   const spun = useRef(false);
   useLayoutEffect(() => {
     if (!geo || !slots) return;
-    if (!spun.current) { spun.current = true; ring.current.spinIn(-Math.min(5, slots / 2)); }
+    if (!spun.current) { spun.current = true; ring.current.spinIn(start - Math.min(5, slots / 2), start); }
     else ring.current.wake();
   }, [geo, slots]);
 

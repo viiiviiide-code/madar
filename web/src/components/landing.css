@@ -33,10 +33,10 @@
 .lp-stage{position:relative;min-height:0;perspective:var(--p,1600px);perspective-origin:50% 8%;touch-action:pinch-zoom}
 .lp-stage.grab{cursor:grab}
 .lp-stage.grab:active{cursor:grabbing}
-.lp-ring{position:absolute;inset:0;transform-style:preserve-3d;animation:lpRingIn 1.7s var(--ease) .35s backwards}
+.lp-ring{position:absolute;inset:0;pointer-events:none;transform-style:preserve-3d;animation:lpRingIn 1.7s var(--ease) .35s backwards}
 .lp-card{
   position:absolute;left:50%;top:44%;width:var(--w);height:var(--h);overflow:hidden;border-radius:clamp(12px,1.4vw,22px);background:#0D1119;
-  backface-visibility:hidden;cursor:pointer;will-change:transform,opacity;outline:none;
+  backface-visibility:hidden;pointer-events:auto;cursor:pointer;will-change:transform,opacity;outline:none;
   -webkit-box-reflect:below 10px linear-gradient(transparent 72%,rgba(0,0,0,.24));
 }
 .lp-card.front{cursor:inherit}
