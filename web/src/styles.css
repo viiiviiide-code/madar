@@ -2449,7 +2449,14 @@ select{cursor:pointer}
   writing-mode:vertical-rl;white-space:nowrap;max-height:calc(100% - 110px);overflow:hidden;text-overflow:ellipsis;
   font-family:var(--font-display);font-size:clamp(22px,2vw,30px);color:#fff;transition:opacity .35s var(--ease);
 }
-.hs-panel.on .hs-panel-v{opacity:0}
+/* پرده‌ها فقط نام فعالیت را نشان می‌دهند؛ پردهٔ باز هم نامش را نگه می‌دارد (روشن‌تر)، بدون متن اضافه */
+.hs-panel.on .hs-panel-v{
+  writing-mode:horizontal-tb;right:clamp(18px,2.4vw,34px);left:clamp(18px,2.4vw,34px);bottom:clamp(18px,2.4vw,32px);transform:none;max-height:none;
+  white-space:normal;text-align:right;overflow:hidden;font-size:clamp(26px,3vw,46px);line-height:1.25;color:#fff;
+  text-shadow:0 4px 26px rgba(0,0,0,.7);animation:hs-pv-in .6s var(--ease) .15s both;
+}
+@keyframes hs-pv-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hs-panel.on .hs-panel-shade{background:linear-gradient(to top,rgba(0,0,0,.78),rgba(0,0,0,.08) 50%,rgba(0,0,0,.3))}
 .hs-panel-body{
   position:absolute;z-index:2;right:clamp(20px,3vw,46px);left:clamp(20px,3vw,46px);bottom:clamp(22px,3vw,42px);color:#fff;
   opacity:0;transform:translateY(26px);pointer-events:none;

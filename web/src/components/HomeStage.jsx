@@ -299,13 +299,6 @@ function Panels({ items, coverOf, onOpen, canEdit, onEdit }) {
             <span className="hs-panel-shade" />
             <span className="hs-panel-n">{two(i + 1)}</span>
             <span className="hs-panel-v">{p.title}</span>
-            <div className="hs-panel-body">
-              <span className="hs-eyebrow">{rangeText(p)}</span>
-              <ActTitle p={p} className="hs-panel-title" />
-              {p.sub && <p className="hs-sub">{p.sub}</p>}
-              <div className="hs-chips"><span>{toFa(p.worksCount || 0)} اثر</span>{p.teaser_url && <span><Film size={13} /> تیزر</span>}</div>
-              <span className="hs-panel-go">ورود به فعالیت <ArrowLeft size={16} /></span>
-            </div>
             {on && <EditBtn p={p} canEdit={canEdit} onEdit={onEdit} />}
           </article>
         );
