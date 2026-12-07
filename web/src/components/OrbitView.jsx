@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import SmartVideo from "./SmartVideo.jsx";
+import SmartVideo, { teaserSrc } from "./SmartVideo.jsx";
 import { ThumbImg } from "./Lazy.jsx";
 import { gradFor } from "./ProjectPage.jsx";
 import { thumbOf } from "../thumbs";
@@ -67,7 +67,7 @@ export default function OrbitView({ items, rangeText, onOpen, canEdit, onEdit, a
               <span className="orb-ph" style={{ background: gradFor(p.id) }} />
               <Cover p={p} near={near} />
               {i === vid && isFront && p.teaser_url && (
-                <SmartVideo ref={video} className={`lp-video ${live === i ? "on" : ""}`} src={p.teaser_url} muted={muted} loop
+                <SmartVideo ref={video} className={`lp-video ${live === i ? "on" : ""}`} src={teaserSrc(p)} muted={muted} loop
                   autoPlay={!paused} playsInline preload="auto" onCanPlay={onCanPlay} onPlaying={() => setLive(i)} />
               )}
               {p.logo_url && <img className="orb-logo" src={p.logo_url} alt="" draggable="false" onError={(e) => { e.currentTarget.hidden = true; }} />}

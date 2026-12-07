@@ -26,6 +26,9 @@ const loadHls = () => (hlsLib ||= import("hls.js/light").then((m) => m.default))
 const SITE_HLS_PROBE = false;
 const isDesktopApp = () => { try { return localStorage.getItem("rahavard_desktop") === "1"; } catch { return false; } };
 
+// ویدئوی تیزر برای پیش‌نمایش صفحهٔ تمپلیت: نسخهٔ سبک (اگر ساخته شده)، وگرنه فایل اصلی. اپ ویندوز همیشه فایل اصلیِ روی دیسک را می‌خواند.
+export const teaserSrc = (p) => (!isDesktopApp() && p && p.teaser_preview) || (p && p.teaser_url) || undefined;
+
 const SmartVideo = forwardRef(function SmartVideo({ src, hls: hlsProp, qualityMenu = false, className, menuClassName = "", ...rest }, ref) {
   const vref = useRef(null);
   useImperativeHandle(ref, () => vref.current);

@@ -299,6 +299,11 @@ const hls = require("./hls").create(UP, db);
 if (process.env.HLS_AUTO_BACKFILL !== "0") {
   setTimeout(() => { try { const n = hls.backfill(); if (n) console.log(`[hls] ${n} ویدئو در صف تبدیل`); } catch (e) { console.error("[hls]", e); } }, 60e3);
 }
+// نسخهٔ سبک تیزرها برای پیش‌نمایش صفحهٔ تمپلیت (صفحهٔ خودِ فعالیت فایل اصلی را پخش می‌کند) — جزئیات در teaserpreview.js
+const teaserPreview = require("./teaserpreview").create(UP, db);
+if (process.env.TEASER_PREVIEW !== "0" && process.env.MADAR_OFFLINE !== "1") {
+  setTimeout(() => { try { const n = teaserPreview.backfill(); if (n) console.log(`[teaser-preview] ${n} تیزر در صف`); } catch (e) { console.error("[teaser-preview]", e); } }, 15e3);
+}
 app.use("/uploads", express.static(UP, {
   setHeaders: (res) => {
     // hint browsers/download-managers to play inline rather than download
@@ -852,6 +857,7 @@ app.get("/api/projects", (req, res) => {
     ...p,
     worksCount: db.prepare("SELECT COUNT(*) c FROM works WHERE project_id=?").get(p.id).c,
     templateLocked: isTemplateLockedForProject(p.id),
+    teaser_preview: teaserPreview.urlFor(p.teaser_url),
     ...projectExtras(p.id),
   }));
   res.json(out);
@@ -907,6 +913,7 @@ app.put("/api/projects/:id", requireAdmin, (req, res) => {
   db.prepare(
     `UPDATE projects SET title=?,sub=?,start_date=?,end_date=?,teaser_url=?,node_x=?,node_y=?,node_size=?,node_font=?,node_bold=?,orbit=?,template_id=?,hide_stats=?,logo_url=? WHERE id=?`
   ).run(b.title, b.sub, b.start_date, b.end_date ?? null, b.teaser_url, b.node_x, b.node_y, b.node_size, b.node_font, b.node_bold, b.orbit, b.template_id ?? null, b.hide_stats ? 1 : 0, b.logo_url || null, req.params.id);
+  if (b.teaser_url && b.teaser_url !== cur.teaser_url) teaserPreview.enqueue(b.teaser_url);
   // moved to another template → its old position means nothing there; goes to the end
   if (String(b.template_id ?? "") !== String(cur.template_id ?? "")) {
     db.prepare("UPDATE projects SET sort_order=NULL WHERE id=?").run(req.params.id);

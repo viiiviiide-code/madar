@@ -8,7 +8,7 @@ import { toFa, formatJalaliMonth } from "../jalali";
 import { gradFor } from "./ProjectPage.jsx";
 import { heroDelayMs, ThumbImg } from "./Lazy.jsx";
 import { VodRow } from "./Vod.jsx";
-import SmartVideo from "./SmartVideo.jsx";
+import SmartVideo, { teaserSrc } from "./SmartVideo.jsx";
 import OrbitView from "./OrbitView.jsx";
 import { EmptyState } from "./States.jsx";
 
@@ -62,7 +62,7 @@ function Cover({ project, cover, play, eager, showImg = true, delay = 0, w = 480
       {baseUrl && showImg && <ThumbImg className="hs-cover-img" url={baseUrl} w={w} alt="" loading="lazy" decoding="async" draggable="false"
         onFail={() => { if (baseUrl === project.teaser_url) setTeaserFrameFailed(true); }} />}
       {project.teaser_url && armed && (
-        <SmartVideo ref={vref} className={`hs-cover-vid ${ready && play ? "on" : ""}`} src={project.teaser_url}
+        <SmartVideo ref={vref} className={`hs-cover-vid ${ready && play ? "on" : ""}`} src={teaserSrc(project)}
           muted loop playsInline preload="auto" onPlaying={() => setReady(true)}
           onLoadedData={(e) => { if (play) { const pr = e.currentTarget.play(); if (pr && pr.catch) pr.catch(() => {}); } }} />
       )}
