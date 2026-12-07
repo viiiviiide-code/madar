@@ -57,7 +57,12 @@ const SmartVideo = forwardRef(function SmartVideo({ src, hls: hlsProp, qualityMe
     loadHls().then((Hls) => {
       if (dead) return;
       if (!Hls.isSupported()) { useOriginal(); return; }
-      const h = new Hls({ capLevelToPlayerSize: !qualityMenu, startLevel: -1, maxBufferLength: 30, enableWorker: true });
+      // اپ ویندوز: فایل‌ها روی دیسک خودِ دستگاه‌اند؛ جلوتر بافر کنیم تا روی سیستم‌های کند هنگام دیکد گیر نکند
+      const local = (() => { try { return localStorage.getItem("rahavard_desktop") === "1"; } catch { return false; } })();
+      const h = new Hls({
+        capLevelToPlayerSize: !qualityMenu, startLevel: -1, enableWorker: true,
+        maxBufferLength: local ? 60 : 30, maxMaxBufferLength: local ? 120 : 600, backBufferLength: local ? 20 : Infinity,
+      });
       inst.current = h;
       h.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
         const ls = (data.levels || []).map((l, i) => ({ i, h: Math.min(l.height || 0, l.width || 0) || l.height || 0 }))

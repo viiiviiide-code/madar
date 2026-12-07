@@ -16,6 +16,17 @@ const { sign } = require("./token");
 const DEFAULT_SERVER = "https://present.vivide.ir";
 // the app was called «مدار»: keep using the same profile folder so an installed copy keeps its settings
 app.setPath("userData", process.env.MADAR_USERDATA || path.join(app.getPath("appData"), "Madar"));   // env: tests
+
+// شتاب‌دهی گرافیکی اجباری (اختیاری، از منوی «برنامه»): روی بعضی سیستم‌ها ویندوز/کروم GPU را «لیست سیاه» می‌کند
+// و ویدئو با پردازنده دیکد می‌شود و گیر می‌کند. با این گزینه GPU دوباره استفاده می‌شود.
+try {
+  const st = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "settings.json"), "utf8"));
+  if (st && st.gpuForce) {
+    app.commandLine.appendSwitch("ignore-gpu-blocklist");
+    app.commandLine.appendSwitch("enable-gpu-rasterization");
+    app.commandLine.appendSwitch("enable-zero-copy");
+  }
+} catch {}
 const packaged = app.isPackaged;
 const RES = packaged ? process.resourcesPath : path.join(__dirname, "bundle");
 const SERVER_DIR = packaged ? path.join(RES, "server") : path.join(__dirname, "..", "server");
@@ -48,7 +59,7 @@ function freePort(want = PORT_PREFERRED) {
   return new Promise((resolve) => {
     const s = net.createServer();
     s.once("error", () => resolve(freePort(0)));                    // taken: any free one
-    s.listen(want, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); });
+    s.listen(want, () => { const p = s.address().port; s.close(() => resolve(p)); });
   });
 }
 function waitReady(p, ms = 20000) {
@@ -70,7 +81,7 @@ async function startServer() {
   server = spawn(NODE_EXE, [path.join(SERVER_DIR, "server.js")], {
     cwd: SERVER_DIR, windowsHide: true, stdio: ["ignore", logFile, logFile],
     env: {
-      ...process.env, PORT: String(port), MADAR_OFFLINE: "1", HLS_ENABLED: "0", HLS_AUTO_BACKFILL: "0",
+      ...process.env, PORT: String(port), HOST: "127.0.0.1", MADAR_OFFLINE: "1", HLS_ENABLED: "0", HLS_AUTO_BACKFILL: "0",
       DB_PATH: path.join(dir, "madar.db"), UPLOADS_DIR: path.join(dir, "uploads"), WEB_DIST, JWT_SECRET: cfg.jwtSecret,
     },
   });
@@ -230,15 +241,41 @@ function openUi(page, opts = {}) {
 }
 const sendUi = (ch, data) => { if (uiWin && !uiWin.isDestroyed()) uiWin.webContents.send(ch, data); };
 
+/* ---------------- حالت سبک و گزارش سیستم (برای سیستم‌های ضعیف) ---------------- */
+const gpuStatus = () => { try { return app.getGPUFeatureStatus(); } catch { return {}; } };
+async function systemReport() {
+  const os = require("os");
+  const g = gpuStatus();
+  let gpus = "";
+  try { const i = await app.getGPUInfo("basic"); gpus = (i.gpuDevice || []).map((d) => `${d.vendorId}:${d.deviceId}${d.driverVersion ? " (درایور " + d.driverVersion + ")" : ""}`).join("، "); } catch {}
+  const cpu = os.cpus();
+  const text = [
+    `ره‌آورد ${app.getVersion()} — Electron ${process.versions.electron} / Chromium ${process.versions.chrome}`,
+    `ویندوز: ${os.release()} — معماری: ${process.arch}${process.arch === "arm64" ? " (ARM)" : ""}`,
+    `پردازنده: ${cpu[0] ? cpu[0].model.trim() : "?"} — ${cpu.length} هسته`,
+    `حافظه: ${(os.totalmem() / 1073741824).toFixed(1)} گیگابایت`,
+    `کارت گرافیک: ${gpus || "؟"}`,
+    `دیکد ویدئو با GPU: ${g.video_decode || "؟"}`,
+    `ترکیب‌بندی GPU: ${g.gpu_compositing || "؟"} — Rasterization: ${g.rasterization || "؟"} — WebGL: ${g.webgl || "؟"}`,
+    `شتاب اجباری گرافیک: ${(readJSON(settingsFile()) || {}).gpuForce ? "روشن" : "خاموش"}`,
+    `فولدر دیتا: ${dataDir() || "-"}`,
+  ].join("\n");
+  const r = await dialog.showMessageBox(mainWin || undefined, { type: "info", title: "گزارش سیستم", message: "گزارش سیستم و پخش ویدئو", detail: text, buttons: ["کپی", "بستن"], defaultId: 1, cancelId: 1, noLink: true });
+  if (r.response === 0) require("electron").clipboard.writeText(text);
+}
+
 /* ---------------- title bar menus (drawn by the app, so they match the site) ---------------- */
 const MENUS = {
-  app: [
+  get app() { return [
     { id: "sync", label: "به‌روزرسانی از سرور", icon: "refresh", key: "Ctrl+U" },
     { id: "folder", label: "باز کردن فولدر دیتا", icon: "folder" },
     { id: "change", label: "تغییر فولدر دیتا", icon: "swap" },
     "-",
+    { id: "gpu", label: `شتاب گرافیکی اجباری: ${(readJSON(settingsFile()) || {}).gpuForce ? "روشن" : "خاموش"}`, icon: "reload" },
+    { id: "report", label: "گزارش سیستم و پخش ویدئو", icon: "code" },
+    "-",
     { id: "quit", label: "خروج", icon: "power" },
-  ],
+  ]; },
   view: [
     { id: "full", label: "تمام‌صفحه", icon: "full", key: "F11" },
     { id: "reload", label: "بارگذاری دوباره", icon: "reload", key: "F5" },
@@ -259,6 +296,13 @@ const ACTIONS = {
   reload: () => site && site.webContents.reload(),
   zoomIn: () => zoom(0.5), zoomOut: () => zoom(-0.5), zoomReset: () => zoom(0),
   devtools: () => site && site.webContents.toggleDevTools(),
+  gpu: async () => {
+    const st = readJSON(settingsFile()) || {};
+    writeJSON(settingsFile(), { ...st, gpuForce: !st.gpuForce });
+    const r = await dialog.showMessageBox(mainWin || undefined, { type: "question", title: "شتاب گرافیکی", message: "تغییر وقتی اعمال می‌شود که برنامه دوباره باز شود.", buttons: ["راه‌اندازی مجدد حالا", "بعداً"], defaultId: 0, cancelId: 1, noLink: true });
+    if (r.response === 0) { app.relaunch(); app.quit(); }
+  },
+  report: () => systemReport(),
 };
 // keyboard shortcuts, by physical key so they also work with the Persian layout
 function shortcuts(wc) {

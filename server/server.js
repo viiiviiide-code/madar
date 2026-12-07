@@ -303,6 +303,8 @@ app.use("/uploads", express.static(UP, {
   setHeaders: (res) => {
     // hint browsers/download-managers to play inline rather than download
     res.setHeader("Content-Disposition", "inline");
+    // اپ ویندوز (آفلاین): نام فایل‌ها یکتاست؛ بدون پرسیدن دوبارهٔ هر فایل (ETag) از کش مرورگر خوانده شود
+    if (process.env.MADAR_OFFLINE === "1") res.setHeader("Cache-Control", "public, max-age=86400");
   },
 }));
 
@@ -1389,4 +1391,5 @@ app.get("/api/works/:id/similar", (req, res) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`Madar API on http://localhost:${PORT}`));
+// HOST: اپ ویندوز فقط روی 127.0.0.1 گوش می‌دهد (از شبکه در دسترس نیست)؛ سرور اصلی بدون HOST مثل قبل
+app.listen(PORT, process.env.HOST || undefined, () => console.log(`Madar API on http://localhost:${PORT}`));
