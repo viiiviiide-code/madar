@@ -216,7 +216,7 @@ export default function BatchUpload({ projectId, types, incoming, onIncomingTake
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileRef.current?.click(); } }}>
         <UploadCloud size={28} />
         <b>فایل‌ها را اینجا رها کنید یا کلیک کنید</b>
-        <span className="muted-sm">چند ویدئو، عکس یا فایل صوتی یکجا — هر فایل یک اثر جدا می‌شود. حداکثر ۲۰۰ مگابایت برای هر فایل.</span>
+        <span className="muted-sm">چند ویدئو، عکس یا فایل صوتی یکجا — هر فایل یک اثر جدا می‌شود. حداکثر ۳۵۰ مگابایت برای هر فایل.</span>
         <input ref={fileRef} type="file" hidden multiple accept="video/*,image/*,audio/*"
           onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
       </div>

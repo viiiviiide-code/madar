@@ -19,7 +19,7 @@ import { api } from "./api";
 
 const MAX_AUTO_RETRY = 2;          // تلاش خودکار دوباره پس از قطع شبکه
 const RETRY_DELAY_MS = 3000;
-const MAX_BYTES = 200 * 1024 * 1024; // همان سقف multer در server.js
+const MAX_BYTES = 350 * 1024 * 1024; // همان سقف multer در server.js
 // نگهبان گیر کردن: اگر ارسال این‌قدر بی‌حرکت بماند، یا بعد از ۱۰۰٪ جوابی نیاید، درخواست
 // قطع و دوباره فرستاده می‌شود تا یک فایلِ گیرکرده کل صف را نگه ندارد.
 const STALL_SENDING_MS = 60 * 1000;
@@ -78,7 +78,7 @@ export function enqueue(files, target) {
     tasks.push({
       id: ++seq, file: tooBig ? null : file, name: file.name, size: file.size,
       target, status: tooBig ? "error" : "queued", pct: 0, url: null,
-      error: tooBig ? "حجم فایل بیشتر از ۲۰۰ مگابایت است" : "", note: "", tries: 0,
+      error: tooBig ? "حجم فایل بیشتر از ۳۵۰ مگابایت است" : "", note: "", tries: 0,
     });
   }
   emit();

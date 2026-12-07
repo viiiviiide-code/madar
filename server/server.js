@@ -316,7 +316,7 @@ const storage = multer.diskStorage({
     cb(null, Date.now() + "-" + Math.round(Math.random() * 1e6) + ext);
   },
 });
-const upload = multer({ storage, limits: { fileSize: 200 * 1024 * 1024 } });
+const upload = multer({ storage, limits: { fileSize: 350 * 1024 * 1024 } });
 app.post("/api/upload", requireAdmin, upload.single("file"), (req, res) => {
   if (!req.file) return res.status(400).json({ error: "no file" });
   const url = "/uploads/" + req.file.filename;
