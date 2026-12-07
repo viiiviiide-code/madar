@@ -236,7 +236,7 @@ export function VodBrowser({
     const all = orderWorks(works);
     const perType = types
       .map((t) => ({ t, items: orderWorks(works.filter((w) => String(w.type || "").split(",").includes(t.key))) }))
-      .filter((r) => r.items.length >= 2);
+      .filter((r) => r.items.length >= 1);   // هر دسته‌ای که اثر دارد ردیف جدا می‌گیرد، بدون در نظر گرفتن تعداد
     const n = works.length;
     return { featured, top, all, perType, mode: n <= 4 ? "few" : n <= 8 ? "some" : "many" };
   }, [works, types]);
@@ -251,9 +251,11 @@ export function VodBrowser({
     // با داده‌های واقعی فقط چند اثر عدد بازدید دارند؛ پس از ۱ اثر هم ردیف نمایش داده می‌شود (در فعالیت‌های کوچک همان ۳ اثر قبلی)
     const topOk = rows.top.length >= (rows.mode === "few" ? 3 : 1);
     // ترتیب دستیِ مدیر: فعالیت کوچک فقط یک ردیف دارد → همان ردیف به ترتیب مدیر
+    // فعالیتی که بیش از یک دسته دارد (مثلاً ویدئو و پوستر) در هر حالت ردیف جدا برای هر دسته نشان می‌دهد
+    const split = rows.perType.length >= 2;
     if (manual && rows.mode === "few") {
       list.push({ key: "all", title: "آثار این فعالیت", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
-    } else if (topOk || rows.mode === "few") {
+    } else if (topOk || (rows.mode === "few" && !split)) {
       list.push({
         key: "top", title: topOk || rows.mode !== "few" ? "پربازدیدترین‌ها" : "آثار این فعالیت",
         hint: topOk ? "رتبه‌بندی بر اساس بازدید" : undefined,
@@ -261,14 +263,19 @@ export function VodBrowser({
         Icon: topOk ? Flame : Layers, accent: "#ef6a5b", variant: "lead",
       });
     }
-    if (rows.mode === "some") list.push({ key: "all", title: "همهٔ آثار", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
-    if (rows.mode === "many") {
+    if (rows.mode === "some" && !split) list.push({ key: "all", title: "همهٔ آثار", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
+    if (rows.mode === "many" || split) {
       // ردیف «تازه‌ترین‌ها» فعلاً نمایش داده نمی‌شود (برای برگرداندن، SHOW_LATEST را true کنید)؛ با ترتیب دستیِ مدیر، همان ردیف «آثار این فعالیت» می‌ماند
-      if (SHOW_LATEST || manual) list.push({ key: "latest", title: manual ? "آثار این فعالیت" : "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
+      if (rows.mode === "many" && (SHOW_LATEST || manual)) list.push({ key: "latest", title: manual ? "آثار این فعالیت" : "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
+      else if (rows.mode === "some" && manual) list.push({ key: "all", title: "آثار این فعالیت", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
       rows.perType.forEach(({ t, items }) => {
         const look = typeLook(t.key);
         list.push({ key: `type:${t.key}`, title: t.label, hint: `${toFa(items.length)} اثر`, items, group: "type", Icon: look.Icon, accent: look.accent, variant: "type" });
       });
+      // اثری که نوعش در فهرست نوع‌ها نیست گم نشود
+      const covered = new Set(rows.perType.flatMap((r) => r.items.map((w) => w.id)));
+      const rest = rows.all.filter((w) => !covered.has(w.id));
+      if (rest.length) list.push({ key: "type:_other", title: "سایر", hint: `${toFa(rest.length)} اثر`, items: rest, group: "type", Icon: Layers, accent: "#94a3b8", variant: "type" });
     }
     // اگر هیچ ردیفی نمانده (مثلاً اثری دسته‌بندی نشده)، صفحه خالی نماند
     if (!list.length && rows.all.length) list.push({ key: "latest", title: "آثار این فعالیت", items: rows.all, limit: 14, Icon: Layers, accent: "#e8b04b", variant: "lead" });
