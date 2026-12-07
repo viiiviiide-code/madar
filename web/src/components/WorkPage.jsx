@@ -191,9 +191,16 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
     }).catch(() => {});
     return () => { dead = true; };
   }, [projectId, admin]);
-  const sibIdx = siblings.findIndex((w) => String(w.id) === String(workId));
-  const prevWork = sibIdx > 0 ? siblings[sibIdx - 1] : null;
-  const nextWork = sibIdx >= 0 && sibIdx < siblings.length - 1 ? siblings[sibIdx + 1] : null;
+  // «اثر بعدی/قبلی» فقط بین آثارِ هم‌دسته است: وقتی در یک ویدئو هستیم فقط ویدئوها، در پوستر فقط پوسترها (و همین‌طور بقیه)
+  const typesOf = (w) => String((w && w.type) || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const myTypes = typesOf(work);
+  const siblingsAll = siblings;
+  const sibList = myTypes.length
+    ? siblingsAll.filter((w) => String(w.id) === String(workId) || typesOf(w).some((t) => myTypes.includes(t)))
+    : siblingsAll;
+  const sibIdx = sibList.findIndex((w) => String(w.id) === String(workId));
+  const prevWork = sibIdx > 0 ? sibList[sibIdx - 1] : null;
+  const nextWork = sibIdx >= 0 && sibIdx < sibList.length - 1 ? sibList[sibIdx + 1] : null;
   // اثرهای همسایه از قبل گرفته شوند تا رفتن به بعدی/قبلی فوری باشد
   useEffect(() => {
     if (admin) return;
@@ -663,14 +670,14 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                 <button className={`gal-side gal-side-prev ${prevInAlbum ? "" : "is-work"}`} onClick={() => step(-1)}
                   aria-label={prevInAlbum ? "فایل قبلی" : `اثر قبلی: ${prevWork.title}`}>
                   <ChevronRight size={18} strokeWidth={2.2} />
-                  {!prevInAlbum && <WorkPeek w={prevWork} label="اثر قبلی" n={sibIdx} total={siblings.length} />}
+                  {!prevInAlbum && <WorkPeek w={prevWork} label="اثر قبلی" n={sibIdx} total={sibList.length} />}
                 </button>
               )}
               {canNext && (
                 <button className={`gal-side gal-side-next ${nextInAlbum ? "" : "is-work"}`} onClick={() => step(1)}
                   aria-label={nextInAlbum ? "فایل بعدی" : `اثر بعدی: ${nextWork.title}`}>
                   <ChevronLeft size={18} strokeWidth={2.2} />
-                  {!nextInAlbum && <WorkPeek w={nextWork} label="اثر بعدی" n={sibIdx + 2} total={siblings.length} />}
+                  {!nextInAlbum && <WorkPeek w={nextWork} label="اثر بعدی" n={sibIdx + 2} total={sibList.length} />}
                 </button>
               )}
               <div className={`gal-pager ${isAlbum ? "" : "works-only"}`}>
@@ -686,7 +693,7 @@ export default function WorkPage({ workId, projectId, admin, canEditEngagement =
                 )}
                 {isAlbum
                   ? <span className="gal-count" dir="ltr">{toFa(curIdx + 1)} / {toFa(gallery.length)}</span>
-                  : sibIdx >= 0 && <span className="gal-count">اثر {toFa(sibIdx + 1)} از {toFa(siblings.length)}</span>}
+                  : sibIdx >= 0 && <span className="gal-count">اثر {toFa(sibIdx + 1)} از {toFa(sibList.length)}</span>}
                 <button className="gal-pager-arrow" onClick={() => step(1)} disabled={!canNext}
                   aria-label={nextInAlbum ? "فایل بعدی" : "اثر بعدی"}><ChevronLeft size={18} /></button>
               </div>

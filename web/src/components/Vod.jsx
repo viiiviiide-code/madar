@@ -25,6 +25,9 @@ export function flashCard(el) {
 
 export function VodCard({ work, typeLabel, onOpen, rank, wide, hint }) {
   const open = () => onOpen(work);
+  // عکس و پوستر پخش‌شدنی نیستند: روی کارتشان علامت پلی نمی‌آید (فقط افکت و حالت انتخاب)
+  const ts = String(work.type || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const stillOnly = ts.length > 0 && ts.every((t) => t === "image" || t === "poster");
   return (
     <div
       data-work-id={work.id}
@@ -41,7 +44,7 @@ export function VodCard({ work, typeLabel, onOpen, rank, wide, hint }) {
           {!!work.featured && <span className="vod-star" title="اثر شاخص"><Star size={13} fill="currentColor" /></span>}
           <AlbumBadge work={work} />
           <span className="vod-shade" />
-          <span className="vod-play"><Play size={20} fill="currentColor" /></span>
+          {!stillOnly && <span className="vod-play"><Play size={20} fill="currentColor" /></span>}
         </div>
         <div className="vod-info">
           <h3>{work.title}</h3>
