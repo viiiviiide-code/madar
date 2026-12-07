@@ -253,7 +253,7 @@ export function VodBrowser({
     // ترتیب دستیِ مدیر: فعالیت کوچک فقط یک ردیف دارد → همان ردیف به ترتیب مدیر
     // فعالیتی که بیش از یک دسته دارد (مثلاً ویدئو و پوستر) در هر حالت ردیف جدا برای هر دسته نشان می‌دهد
     const split = rows.perType.length >= 2;
-    if (manual && rows.mode === "few") {
+    if (manual && rows.mode === "few" && !split) {
       list.push({ key: "all", title: "آثار این فعالیت", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
     } else if (topOk || (rows.mode === "few" && !split)) {
       list.push({
@@ -266,8 +266,8 @@ export function VodBrowser({
     if (rows.mode === "some" && !split) list.push({ key: "all", title: "همهٔ آثار", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
     if (rows.mode === "many" || split) {
       // ردیف «تازه‌ترین‌ها» فعلاً نمایش داده نمی‌شود (برای برگرداندن، SHOW_LATEST را true کنید)؛ با ترتیب دستیِ مدیر، همان ردیف «آثار این فعالیت» می‌ماند
-      if (rows.mode === "many" && (SHOW_LATEST || manual)) list.push({ key: "latest", title: manual ? "آثار این فعالیت" : "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
-      else if (rows.mode === "some" && manual) list.push({ key: "all", title: "آثار این فعالیت", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
+      // ردیف «آثار این فعالیت/تازه‌ترین‌ها» (همهٔ آثار در یک ردیف) در فعالیت‌های تفکیک‌شده نمی‌آید؛ ترتیب دستی داخل ردیف هر دسته رعایت می‌شود
+      if (rows.mode === "many" && SHOW_LATEST) list.push({ key: "latest", title: "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
       rows.perType.forEach(({ t, items }) => {
         const look = typeLook(t.key);
         list.push({ key: `type:${t.key}`, title: t.label, hint: `${toFa(items.length)} اثر`, items, group: "type", Icon: look.Icon, accent: look.accent, variant: "type" });
@@ -408,7 +408,7 @@ export function VodBrowser({
           const shown = d.limit ? d.items.slice(0, d.limit) : d.items;
           return (
             <React.Fragment key={d.key}>
-              {d.group === "type" && defs[i - 1]?.group !== "type" && (
+              {d.group === "type" && i > 0 && defs[i - 1]?.group !== "type" && (
                 <div className="vod-group" role="separator"><span>بر اساس نوع اثر</span></div>
               )}
               <VodRow title={d.title} hint={d.hint} items={shown} total={d.items.length}
