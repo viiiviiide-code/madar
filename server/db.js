@@ -174,6 +174,7 @@ addCol("templates", "source_template_id", "INTEGER");
 addCol("templates", "synced_at", "TEXT");
 addCol("projects", "logo_url", "TEXT"); // optional transparent PNG shown instead of the activity's title
 addCol("users", "owner", "INTEGER DEFAULT 0"); // "archive owner" — the only account that can touch a locked template
+addCol("users", "own_only", "INTEGER DEFAULT 0"); // «فقط تمپلیت‌های خودش»: تمپلیت‌های قفل‌شدهٔ مشترک را خودکار نمی‌بیند — فقط ساخته‌های خودش و دسترسی‌هایی که صریح داده شده
 addCol("works", "copied_from_work_id", "INTEGER"); // set when a work was created via "copy to another activity" —
 // lets engagement numbers entered on the copy also roll up onto the original archive work
 addCol("templates", "created_by", "INTEGER"); // who made this template — lets a non-owner admin's OWN

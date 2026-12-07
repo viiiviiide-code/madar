@@ -180,6 +180,16 @@ export default function UserManagement({ templates, isOwner = false, onClose, on
                     {u.owner ? "لغو مالکیت" : "تبدیل به مالک"}
                   </button>
                 )}
+                {isOwner && !u.owner && (
+                  <button className={`mini ${u.own_only ? "" : "ghost"}`}
+                    title={u.own_only ? "الان فقط تمپلیت‌های خودش (و دسترسی‌هایی که صریح داده‌اید) را می‌بیند؛ برای دیدن تمپلیت‌های قفل‌شدهٔ مشترک خاموشش کنید" : "تمپلیت‌های قفل‌شدهٔ مشترک را هم می‌بیند؛ برای محدودکردن به تمپلیت‌های خودش روشنش کنید"}
+                    onClick={async () => {
+                      try { await api.updateUser(u.id, { own_only: !u.own_only }); await reload(); }
+                      catch (e) { await alertDialog(e.message || "تغییر ناموفق بود."); }
+                    }}>
+                    {u.own_only ? "فقط تمپلیت‌های خودش ✓" : "فقط تمپلیت‌های خودش"}
+                  </button>
+                )}
                 {isViewer && (
                   <span className={`um-scope-badge ${restricted ? "restricted" : "full"}`}>
                     {restricted ? "دسترسی محدود" : "دسترسی کامل"}

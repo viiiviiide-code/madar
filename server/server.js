@@ -206,7 +206,7 @@ app.put("/api/account/password", (req, res) => {
 
 /* ---------- user management (admin only) ---------- */
 app.get("/api/users", requireOwner, (req, res) => {
-  const users = db.prepare("SELECT id,username,role,owner,created_at FROM users ORDER BY id").all();
+  const users = db.prepare("SELECT id,username,role,owner,own_only,created_at FROM users ORDER BY id").all();
   const perms = db.prepare(
     `SELECT up.id, up.user_id, up.template_id, up.project_id,
             t.label AS template_label, pr.title AS project_title
@@ -233,7 +233,11 @@ app.post("/api/users", requireOwner, (req, res) => {
 app.put("/api/users/:id", requireOwner, (req, res) => {
   const u = db.prepare("SELECT * FROM users WHERE id=?").get(req.params.id);
   if (!u) return res.status(404).json({ error: "not found" });
-  const { password, role, owner } = req.body || {};
+  const { password, role, owner, own_only } = req.body || {};
+  if (typeof own_only === "boolean") {
+    if (u.owner) return res.status(400).json({ error: "مالک آرشیو همه‌چیز را می‌بیند" });
+    db.prepare("UPDATE users SET own_only=? WHERE id=?").run(own_only ? 1 : 0, u.id);
+  }
   if (password) {
     if (String(password).length < 6) return res.status(400).json({ error: "رمز باید حداقل ۶ کاراکتر باشد" });
     db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(db.hashPassword(password), u.id);
@@ -362,8 +366,15 @@ app.get("/api/thumb", async (req, res) => {
 const hiddenTemplateIds = () => new Set(db.prepare("SELECT id FROM templates WHERE hidden=1").all().map((r) => r.id));
 const isOwnerUser = (user) => !!(user && user.role === "admin" && user.owner);
 // «دسترسی کامل» به معنای قبلی: مالک، یا کاربر نمایش/ویرایشگری که هیچ ردیف دسترسی ندارد
+// حساب «فقط تمپلیت‌های خودش»: تمپلیت‌های قفل‌شدهٔ مشترک را خودکار نمی‌بیند و هیچ‌وقت «دسترسی کامل» حساب نمی‌شود
+function isOwnOnly(user) {
+  if (!user || !user.id || user.owner) return false;
+  const r = db.prepare("SELECT own_only, owner FROM users WHERE id=?").get(user.id);
+  return !!(r && r.own_only && !r.owner);
+}
 function hasFullAccess(user) {
   if (!user) return false;
+  if (isOwnOnly(user)) return false;
   if (user.role === "admin") return !!user.owner;
   return db.prepare("SELECT COUNT(*) c FROM user_permissions WHERE user_id=?").get(user.id).c === 0;
 }
@@ -402,7 +413,7 @@ function permittedTemplateIds(userId) {
 // admin's own templates from leaking into another admin's view: each one auto-sees
 // just the shared locked archive(s) plus their own, nothing else.
 function autoVisibleTemplateIds(user) {
-  const ids = new Set(db.prepare("SELECT id FROM templates WHERE locked=1 AND COALESCE(hidden,0)=0").all().map((r) => r.id));
+  const ids = new Set(isOwnOnly(user) ? [] : db.prepare("SELECT id FROM templates WHERE locked=1 AND COALESCE(hidden,0)=0").all().map((r) => r.id));
   if (user && user.role === "admin") {
     db.prepare("SELECT id FROM templates WHERE created_by=?").all(user.id).forEach((r) => ids.add(r.id));
   }
@@ -410,7 +421,7 @@ function autoVisibleTemplateIds(user) {
 }
 function autoVisibleProjectIds(user) {
   const ids = new Set(
-    db.prepare(`SELECT p.id AS id FROM projects p JOIN templates t ON t.id=p.template_id WHERE t.locked=1 AND COALESCE(t.hidden,0)=0`)
+    isOwnOnly(user) ? [] : db.prepare(`SELECT p.id AS id FROM projects p JOIN templates t ON t.id=p.template_id WHERE t.locked=1 AND COALESCE(t.hidden,0)=0`)
       .all().map((r) => r.id)
   );
   if (user && user.role === "admin") {
