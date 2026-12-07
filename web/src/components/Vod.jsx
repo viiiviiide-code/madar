@@ -212,6 +212,8 @@ export function orderWorks(list) {
   });
 }
 
+const SHOW_LATEST = false;
+
 export function VodBrowser({
   works, types, typeLabel, onOpen,
   q, setQ, type, setType, featuredOnly, setFeaturedOnly,
@@ -258,12 +260,15 @@ export function VodBrowser({
     }
     if (rows.mode === "some") list.push({ key: "all", title: "همهٔ آثار", items: rows.all, Icon: Layers, accent: "#e8b04b", variant: "lead" });
     if (rows.mode === "many") {
-      list.push({ key: "latest", title: manual ? "آثار این فعالیت" : "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
+      // ردیف «تازه‌ترین‌ها» فعلاً نمایش داده نمی‌شود (برای برگرداندن، SHOW_LATEST را true کنید)؛ با ترتیب دستیِ مدیر، همان ردیف «آثار این فعالیت» می‌ماند
+      if (SHOW_LATEST || manual) list.push({ key: "latest", title: manual ? "آثار این فعالیت" : "تازه‌ترین‌ها", hint: "از همهٔ نوع‌ها", items: rows.all, limit: 14, Icon: Clock, accent: "#e8b04b", variant: "lead" });
       rows.perType.forEach(({ t, items }) => {
         const look = typeLook(t.key);
         list.push({ key: `type:${t.key}`, title: t.label, hint: `${toFa(items.length)} اثر`, items, group: "type", Icon: look.Icon, accent: look.accent, variant: "type" });
       });
     }
+    // اگر هیچ ردیفی نمانده (مثلاً اثری دسته‌بندی نشده)، صفحه خالی نماند
+    if (!list.length && rows.all.length) list.push({ key: "latest", title: "آثار این فعالیت", items: rows.all, limit: 14, Icon: Layers, accent: "#e8b04b", variant: "lead" });
     // ترتیب دستی: ردیفِ «همهٔ آثار/آثار این فعالیت» (به ترتیب مدیر) اول صفحه بیاید، قبل از شاخص‌ها و پربازدیدترین‌ها
     if (manual) {
       const i = list.findIndex((d) => d.key === "all" || d.key === "latest");
