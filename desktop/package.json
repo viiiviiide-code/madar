@@ -1,7 +1,7 @@
 {
   "name": "madar-desktop",
   "productName": "Rahavard",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "ره‌آورد — روایت تولیدات و آثار (نسخهٔ آفلاین ویندوز)",
   "private": true,
   "main": "main.js",

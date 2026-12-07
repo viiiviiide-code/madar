@@ -20,10 +20,16 @@ const missing = new Set();
 let hlsLib = null;
 const loadHls = () => (hlsLib ||= import("hls.js/light").then((m) => m.default));
 
+// جست‌وجوی نسخهٔ HLS (کیفیت‌های تبدیل‌شده): فعلاً در سایت غیرفعال است چون نسخه‌های HLS سرور پاک شده و تبدیل خاموش است؛
+// هر ویدئو اول یک درخواست ۴۰۴ می‌زد و بعد سراغ فایل اصلی می‌رفت. برای برگرداندن، SITE_HLS_PROBE را true کنید.
+// اپ ویندوز همیشه جست‌وجو می‌کند (فایل‌های HLS روی دیسک خود دستگاه‌اند).
+const SITE_HLS_PROBE = false;
+const isDesktopApp = () => { try { return localStorage.getItem("rahavard_desktop") === "1"; } catch { return false; } };
+
 const SmartVideo = forwardRef(function SmartVideo({ src, hls: hlsProp, qualityMenu = false, className, menuClassName = "", ...rest }, ref) {
   const vref = useRef(null);
   useImperativeHandle(ref, () => vref.current);
-  const hlsSrc = hlsProp === undefined ? hlsUrlOf(src) : hlsProp;
+  const hlsSrc = hlsProp === undefined ? (SITE_HLS_PROBE || isDesktopApp() ? hlsUrlOf(src) : null) : hlsProp;
   const [levels, setLevels] = useState([]);       // [{ i, h }]
   const [level, setLevel] = useState(-1);          // -1 = خودکار
   const [playing, setPlaying] = useState(null);    // کیفیتی که الان پخش می‌شود (در حالت خودکار)
