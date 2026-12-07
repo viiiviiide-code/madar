@@ -197,7 +197,18 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
     else sessionStorage.removeItem(`madar_lastwork_${projectId}`);
   }, [works, projectId, chunk.count]);
 
+  // حالت صفحه (دسته‌بندی/«نمایش همه»/فیلتر) فقط برای برگشت از صفحهٔ اثر حفظ می‌شود؛
+  // وقتی از فعالیت خارج می‌شویم (مثلاً «بازگشت» به صفحهٔ تمپلیت)، دفعهٔ بعد فعالیت از اول و با همهٔ ردیف‌ها باز شود
+  const leavingToWork = useRef(false);
+  useEffect(() => {
+    leavingToWork.current = false;
+    return () => {
+      if (leavingToWork.current) return;
+      try { sessionStorage.removeItem(`madar_pv_${projectId}`); sessionStorage.removeItem(`madar_lastwork_${projectId}`); } catch {}
+    };
+  }, [projectId]);
   const goToWork = (workId) => {
+    leavingToWork.current = true;
     try { sessionStorage.setItem(`madar_lastwork_${projectId}`, String(workId)); } catch {}
     openWork(workId);
   };
