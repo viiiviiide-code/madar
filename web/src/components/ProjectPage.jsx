@@ -45,7 +45,7 @@ import JalaliInput from "./JalaliInput.jsx";
 import * as XLSX from "xlsx";
 import { confirmDialog } from "./Dialog.jsx";
 
-const ICONS = { video: Play, poster: Maximize2, image: LayoutGrid, audio: Eye, screenshot: Camera, link: Link2 };
+const ICONS = { video: Play, poster: Maximize2, image: LayoutGrid, audio: Eye, vlog: Clapperboard, screenshot: Camera, link: Link2 };
 
 /* ---- number field mask: digits only, Persian numerals, ٬ every 3 digits ---- */
 function formatNumberInput(raw) {

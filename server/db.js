@@ -201,6 +201,12 @@ if (!typesV2) {
   db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('types_v2_seeded','1')").run();
 }
 
+/* افزودن یک‌باره‌ی نوع «ولاگ» (کنار ویدئو، پوستر، عکس، ...) */
+if (!db.prepare("SELECT value FROM settings WHERE key='types_v3_seeded'").get()) {
+  db.prepare("INSERT OR IGNORE INTO work_types (key,label) VALUES (?,?)").run("vlog", "ولاگ");
+  db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('types_v3_seeded','1')").run();
+}
+
 /* ---------- seed users (independent of main seed flag, runs once) ---------- */
 const usersExist = db.prepare("SELECT COUNT(*) c FROM users").get().c;
 if (!usersExist) {

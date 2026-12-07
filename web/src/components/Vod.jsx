@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, ChevronLeft, ChevronDown, Play, Eye, Star, Search, X, SearchX, FolderOpen, ArrowRight, SlidersHorizontal, Check, Film, Image as ImageIcon, Frame, Music, Camera, Link2, Flame, Clock, Layers } from "lucide-react";
+import { ChevronRight, ChevronLeft, ChevronDown, Play, Eye, Star, Search, X, SearchX, FolderOpen, ArrowRight, SlidersHorizontal, Check, Film, Image as ImageIcon, Frame, Music, Camera, Link2, Flame, Clock, Layers, Video } from "lucide-react";
 import { toFa } from "../jalali";
 import { LazyMedia, AlbumBadge } from "./ProjectPage.jsx";
 import { useChunked } from "./Lazy.jsx";
@@ -62,6 +62,7 @@ const TYPE_LOOK = {
   image: { Icon: ImageIcon, accent: "#4cc3b0" },
   poster: { Icon: Frame, accent: "#e8b04b" },
   audio: { Icon: Music, accent: "#a78bfa" },
+  vlog: { Icon: Video, accent: "#f08ad0" },
   screenshot: { Icon: Camera, accent: "#6aa7ff" },
   link: { Icon: Link2, accent: "#94a3b8" },
 };
