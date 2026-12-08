@@ -143,7 +143,7 @@ export default function TemplateSync({ template, isOwner, onClose, onSynced }) {
           <p className="ts-kept"><ShieldCheck size={14} /> {toFa(data.kept)} مورد در این کپی ویرایش شده؛ نسخهٔ این کپی می‌ماند و از اصلی رونویسی نمی‌شود.</p>
         )}
         <p className="muted-sm ts-note">
-          فقط تغییرات نسخهٔ اصلی می‌آید. ویرایش‌ها و حذف‌های این کپی دست نمی‌خورد و فایلی دوباره ذخیره نمی‌شود.
+          فقط فعالیت، اثر و فایلِ تازهٔ نسخهٔ اصلی اضافه می‌شود. متن، مشخصات و فایل‌هایی که در این کپی ویرایش یا حذف کرده‌اید تغییر نمی‌کند و چیزی از آن پاک نمی‌شود.
         </p>
         {err && <p className="ro-err">{err}</p>}
         <div className="dp-actions">

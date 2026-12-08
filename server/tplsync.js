@@ -15,6 +15,10 @@ const crypto = require("crypto");
 
 const ROLLBACK = Symbol("preview-rollback");
 
+// «آپدیت از نسخهٔ اصلی» فقط چیزهای تازه را اضافه می‌کند: فعالیت/اثر/فایلِ جدیدِ اصلی. هیچ‌چیزِ کپی (متن، مشخصات، آمار،
+// تعداد فایل‌ها) را عوض یا پاک نمی‌کند — حتی اگر در اصلی عوض شده یا پاک شده باشد. (برای برگرداندن ادغام سه‌طرفهٔ کامل: false)
+const ADDITIVE_ONLY = true;
+
 // columns that are bookkeeping, not content — never compared or carried over
 const EXCLUDE = {
   templates: ["id", "label", "sort_order", "created_at", "created_by", "locked", "hidden", "source_template_id", "synced_at"],
@@ -236,7 +240,7 @@ function create(db, { firstDisplayableMediaUrl }) {
         const sm = mediaOf(s.id), dm = mediaOf(d.id);
         const base = new Set(l.base.m || []), su = new Set(sm.map((m) => m.url)), du = new Set(dm.map((m) => m.url));
         const added = sm.filter((m) => !base.has(m.url) && !du.has(m.url));
-        const kept = dm.filter((m) => !(base.has(m.url) && !su.has(m.url)));
+        const kept = ADDITIVE_ONLY ? dm : dm.filter((m) => !(base.has(m.url) && !su.has(m.url)));
         const removed = dm.length - kept.length;
         l.base.m = sm.map((m) => m.url);
         if (!added.length && !removed) return { added: 0, removed: 0 };
@@ -251,7 +255,7 @@ function create(db, { firstDisplayableMediaUrl }) {
 
       // template-level look (theme, font, header text, dates…)
       const tl = byKind.template.get(src.id);
-      if (tl) { merge("template", tl, src, copy); saveBase(tl); }
+      if (tl && !ADDITIVE_ONLY) { merge("template", tl, src, copy); saveBase(tl); }
 
       const srcProjects = db.prepare("SELECT * FROM projects WHERE template_id=? ORDER BY sort_order IS NULL, sort_order, id").all(src.id);
       for (const p of srcProjects) {
@@ -265,7 +269,7 @@ function create(db, { firstDisplayableMediaUrl }) {
         const d = row("projects", pl.dst_id);
         if (!d) continue;   // the user removed this activity from the copy
         const a = act(d.title, d.id, false);
-        const pm = merge("project", pl, p, d);
+        const pm = ADDITIVE_ONLY ? { changed: false, conflict: false } : merge("project", pl, p, d);
         if (pm.changed) { a.updatedInfo = true; out.updated.activities++; }
         if (pm.conflict) { a.kept++; out.kept++; }
         saveBase(pl);
@@ -274,7 +278,7 @@ function create(db, { firstDisplayableMediaUrl }) {
           if (!wl) { copyWork(copyTid, w, d.id); a.newWorks++; out.added.works++; continue; }
           const dw = row("works", wl.dst_id);
           if (!dw) continue;   // the user removed this work from the copy
-          const wm = merge("work", wl, w, dw);
+          const wm = ADDITIVE_ONLY ? { changed: false, conflict: false } : merge("work", wl, w, dw);
           const mm = mergeMedia(wl, w, dw);
           if (wm.changed) { a.updatedWorks++; out.updated.works++; }
           if (wm.conflict) { a.kept++; out.kept++; }
@@ -286,7 +290,7 @@ function create(db, { firstDisplayableMediaUrl }) {
 
       // gone from the original: remove from the copy too, unless the user changed it there
       const dropLink = (l) => db.prepare("DELETE FROM template_sync_links WHERE id=?").run(l.id);
-      for (const l of byKind.work.values()) {
+      if (!ADDITIVE_ONLY) for (const l of byKind.work.values()) {
         if (row("works", l.src_id)) continue;
         const d = l.dst_id && row("works", l.dst_id);
         if (!d) { dropLink(l); continue; }
@@ -299,7 +303,7 @@ function create(db, { firstDisplayableMediaUrl }) {
         } else { a.kept++; out.kept++; }
         dropLink(l);
       }
-      for (const l of byKind.project.values()) {
+      if (!ADDITIVE_ONLY) for (const l of byKind.project.values()) {
         if (row("projects", l.src_id)) continue;
         const d = l.dst_id && row("projects", l.dst_id);
         if (!d) { dropLink(l); continue; }
