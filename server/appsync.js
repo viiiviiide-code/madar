@@ -87,6 +87,8 @@ function registerOnline(app, { db, getUP, getHlsDir, isRestricted, visibleTempla
         s.prepare("DELETE FROM users WHERE id<>?").run(user.id);
         // the same password keeps working on the copy; the copy is view-only
         s.prepare("UPDATE users SET role='viewer', owner=0 WHERE id=?").run(user.id);
+        // «فقط تمپلیت‌های خودش» فقط برای سایت است؛ روی نسخهٔ ویندوز همان دیتابیسِ فیلترشده همه‌چیزِ آن حساب است
+        try { s.prepare("UPDATE users SET own_only=0").run(); } catch {}
         for (const t of ["hls_jobs", "template_sync_links", "app_devices"]) {
           if (s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(t)) s.prepare(`DELETE FROM ${t}`).run();
         }

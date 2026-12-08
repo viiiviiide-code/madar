@@ -19,6 +19,9 @@ app.setPath("userData", process.env.MADAR_USERDATA || path.join(app.getPath("app
 
 // شتاب‌دهی گرافیکی اجباری (اختیاری، از منوی «برنامه»): روی بعضی سیستم‌ها ویندوز/کروم GPU را «لیست سیاه» می‌کند
 // و ویدئو با پردازنده دیکد می‌شود و گیر می‌کند. با این گزینه GPU دوباره استفاده می‌شود.
+// لپ‌تاپ‌هایی با دو کارت گرافیک (Intel داخلی + NVIDIA/AMD): کروم به‌طور پیش‌فرض کارت ضعیف داخلی را برمی‌دارد
+// و ویدئوی ۱۰۸۰p/۶۰ را روی آن می‌کشد؛ این سوییچ همیشه کارت قوی‌تر را انتخاب می‌کند (روی سیستم تک‌کارته اثری ندارد)
+app.commandLine.appendSwitch("force_high_performance_gpu");
 try {
   const st = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "settings.json"), "utf8"));
   if (st && st.gpuForce) {
@@ -247,7 +250,7 @@ async function systemReport() {
   const os = require("os");
   const g = gpuStatus();
   let gpus = "";
-  try { const i = await app.getGPUInfo("basic"); gpus = (i.gpuDevice || []).map((d) => `${d.vendorId}:${d.deviceId}${d.driverVersion ? " (درایور " + d.driverVersion + ")" : ""}`).join("، "); } catch {}
+  try { const i = await app.getGPUInfo("basic"); gpus = (i.gpuDevice || []).map((d) => `${({ 4318: "NVIDIA", 32902: "Intel", 4098: "AMD" })[d.vendorId] || d.vendorId}:${d.deviceId}${d.driverVersion ? " (درایور " + d.driverVersion + ")" : ""}${d.active ? " ← در حال استفاده" : ""}`).join("، "); } catch {}
   const cpu = os.cpus();
   const text = [
     `ره‌آورد ${app.getVersion()} — Electron ${process.versions.electron} / Chromium ${process.versions.chrome}`,

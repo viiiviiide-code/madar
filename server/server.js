@@ -368,6 +368,7 @@ const isOwnerUser = (user) => !!(user && user.role === "admin" && user.owner);
 // «دسترسی کامل» به معنای قبلی: مالک، یا کاربر نمایش/ویرایشگری که هیچ ردیف دسترسی ندارد
 // حساب «فقط تمپلیت‌های خودش»: تمپلیت‌های قفل‌شدهٔ مشترک را خودکار نمی‌بیند و هیچ‌وقت «دسترسی کامل» حساب نمی‌شود
 function isOwnOnly(user) {
+  if (process.env.MADAR_OFFLINE === "1") return false;   // نسخهٔ ویندوز: دیتابیس از قبل فیلتر شده است
   if (!user || !user.id || user.owner) return false;
   const r = db.prepare("SELECT own_only, owner FROM users WHERE id=?").get(user.id);
   return !!(r && r.own_only && !r.owner);
