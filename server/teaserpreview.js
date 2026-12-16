@@ -15,7 +15,7 @@ const { findFfmpeg, VID_EXT } = require("./thumbs");
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$/;
 const MIN_FREE = (Number(process.env.TEASER_PREVIEW_MIN_FREE_GB) || 3) * 1024 ** 3;
 
-function create(UP, db) {
+function create(UP, db, store) {
   const DIR = path.join(UP, "_preview");
   const queue = [];
   const failed = new Set();
@@ -33,17 +33,29 @@ function create(UP, db) {
   function urlFor(url) {
     const f = fileOf(url);
     if (!f) return null;
-    try { return fs.statSync(outOf(f)).size > 0 ? `/uploads/_preview/${f}.mp4` : null; } catch { return null; }
+    const url_ = `/uploads/_preview/${f}.mp4`;
+    try { if (fs.statSync(outOf(f)).size > 0) return url_; } catch { /* شاید روی S3 */ }
+    return store.has(`_preview/${f}.mp4`) ? url_ : null;
   }
 
   function freeBytes() {
     try { const s = fs.statfsSync(UP); return Number(s.bavail) * Number(s.bsize); } catch { return Infinity; }
   }
 
-  function run(file) {
+  async function run(file) {
+    if (!store.exists(file)) return false;
+    let source;
+    try { source = await store.acquire(file); }
+    catch (e) { console.warn("[teaser-preview]", e.message); return false; }
+    try {
+      const ok = await encode(file, source.path);
+      if (ok) store.enqueue(`_preview/${file}.mp4`);
+      return ok;
+    } finally { source.release(); }
+  }
+
+  function encode(file, src) {
     return new Promise((resolve) => {
-      const src = path.join(UP, file);
-      if (!fs.existsSync(src)) return resolve(false);
       fs.mkdirSync(DIR, { recursive: true });
       const tmp = path.join(DIR, `.tmp-${process.pid}-${file}.mp4`);
       const vf = "scale=w='if(gt(iw,ih),-2,min(540,iw))':h='if(gt(iw,ih),min(540,ih),-2)',format=yuv420p";

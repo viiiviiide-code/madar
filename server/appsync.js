@@ -26,7 +26,7 @@ function register(app, h) {
 }
 
 /* ======================= online server: pairing + manifest ======================= */
-function registerOnline(app, { db, getUP, getHlsDir, isRestricted, visibleTemplateIdSet, visibleProjectIdSet }) {
+function registerOnline(app, { db, getUP, getHlsDir, getStore, isRestricted, visibleTemplateIdSet, visibleProjectIdSet }) {
   db.exec(`CREATE TABLE IF NOT EXISTS app_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -89,7 +89,7 @@ function registerOnline(app, { db, getUP, getHlsDir, isRestricted, visibleTempla
         s.prepare("UPDATE users SET role='viewer', owner=0 WHERE id=?").run(user.id);
         // «فقط تمپلیت‌های خودش» فقط برای سایت است؛ روی نسخهٔ ویندوز همان دیتابیسِ فیلترشده همه‌چیزِ آن حساب است
         try { s.prepare("UPDATE users SET own_only=0").run(); } catch {}
-        for (const t of ["hls_jobs", "template_sync_links", "app_devices"]) {
+        for (const t of ["hls_jobs", "template_sync_links", "app_devices", "s3_objects", "s3_queue"]) {
           if (s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(t)) s.prepare(`DELETE FROM ${t}`).run();
         }
       })();
@@ -103,7 +103,7 @@ function registerOnline(app, { db, getUP, getHlsDir, isRestricted, visibleTempla
 
   /* every file the copy needs: originals, or for converted videos the HLS rungs (q=hi → only the best) */
   function fileList(snapFile, quality) {
-    const UP = getUP(), HLS = getHlsDir();
+    const HLS = getHlsDir(), store = getStore();
     const s = new Database(snapFile, { readonly: true });
     const urls = new Set();
     try {
@@ -112,23 +112,31 @@ function registerOnline(app, { db, getUP, getHlsDir, isRestricted, visibleTempla
       }
     } finally { s.close(); }
     const out = [];
-    const add = (rel, abs) => { try { const st = fs.statSync(abs); if (st.isFile()) out.push({ p: rel, s: st.size, m: Math.floor(st.mtimeMs) }); } catch {} };
+    // فایلِ منتقل‌شده به S3 هم در فهرست می‌ماند (وگرنه اپ آن را «اضافه» می‌بیند و پاک می‌کند)
+    const add = (rel) => {
+      const st = store.statOf(rel.slice("uploads/".length));
+      if (st) out.push({ p: rel, s: st.size, m: Math.floor(st.mtimeMs) });
+    };
     for (const u of urls) {
       const name = u.slice("/uploads/".length);
       if (!FILE_RE.test(name)) continue;
       const hlsDir = path.join(HLS, name);
-      const converted = VIDEO_RE.test(name) && fs.existsSync(path.join(hlsDir, "master.m3u8"));
+      const converted = VIDEO_RE.test(name) && !!store.statOf(`_hls/${name}/master.m3u8`);
       if (converted) {
-        add(`uploads/_hls/${name}/master.m3u8`, path.join(hlsDir, "master.m3u8"));
-        const rungs = fs.readdirSync(hlsDir).filter((d) => /^\d+$/.test(d)).sort((a, b) => a - b);
-        for (const r of (quality === "all" ? rungs : rungs.slice(0, 1))) {   // rung 0 = the best quality
-          for (const f of fs.readdirSync(path.join(hlsDir, r))) add(`uploads/_hls/${name}/${r}/${f}`, path.join(hlsDir, r, f));
-        }
-        if (quality === "orig") add(`uploads/${name}`, path.join(UP, name));
+        add(`uploads/_hls/${name}/master.m3u8`);
+        // تکه‌ها: آنچه روی دیسک مانده به‌علاوهٔ آنچه روی S3 است — «rung/file»
+        const parts = new Set(store.list(`_hls/${name}/`).map((r) => r.slice(`_hls/${name}/`.length)).filter((r) => r.includes("/")));
+        try {
+          for (const r of fs.readdirSync(hlsDir).filter((d) => /^\d+$/.test(d))) for (const f of fs.readdirSync(path.join(hlsDir, r))) parts.add(`${r}/${f}`);
+        } catch { /* همه روی S3 */ }
+        const rungs = [...new Set([...parts].map((p) => p.split("/")[0]))].filter((d) => /^\d+$/.test(d)).sort((a, b) => a - b);
+        const wanted = new Set(quality === "all" ? rungs : rungs.slice(0, 1));   // rung 0 = the best quality
+        for (const p of [...parts].sort()) if (wanted.has(p.split("/")[0])) add(`uploads/_hls/${name}/${p}`);
+        if (quality === "orig") add(`uploads/${name}`);
       } else {
-        add(`uploads/${name}`, path.join(UP, name));
+        add(`uploads/${name}`);
       }
-      for (const w of [480, 1280]) add(`uploads/_thumbs/${name}.w${w}.jpg`, path.join(UP, "_thumbs", `${name}.w${w}.jpg`));
+      for (const w of [480, 1280]) add(`uploads/_thumbs/${name}.w${w}.jpg`);
     }
     return out;
   }

@@ -39,7 +39,7 @@ function inWindow(w, m = tzNow()) {
   return s < e ? m >= s && m < e : m >= s || m < e;
 }
 
-function create(UP, db) {
+function create(UP, db, store) {
   const DIR = path.join(UP, "_hls");
   const MAX = Math.max(1, Number(process.env.HLS_CONCURRENCY) || 1);
   const MIN_FREE = (Number(process.env.HLS_MIN_FREE_GB) || 10) * 1e9;
@@ -70,6 +70,11 @@ function create(UP, db) {
       if (fs.existsSync(path.join(DIR, name, "master.m3u8"))) done.add(name);
     }
   } catch {}
+  // converted folders that were moved to S3
+  for (const rel of store.list("_hls/")) {
+    const m = /^_hls\/([^/]+)\/master\.m3u8$/.exec(rel);
+    if (m) done.add(m[1]);
+  }
   // a job that was running when the server stopped goes back into the queue
   db.prepare("UPDATE hls_jobs SET status='queued' WHERE status='running'").run();
 
@@ -92,7 +97,7 @@ function create(UP, db) {
   // converted = remembered as done AND its playlist is still on disk (folders removed by hand are noticed)
   function isDone(file) {
     if (!done.has(file)) return false;
-    if (fs.existsSync(path.join(DIR, file, "master.m3u8"))) return true;
+    if (fs.existsSync(path.join(DIR, file, "master.m3u8")) || store.has(`_hls/${file}/master.m3u8`)) return true;
     done.delete(file);
     return false;
   }
@@ -196,8 +201,12 @@ function create(UP, db) {
   setInterval(() => { if (backlog.length && !running) pump(); }, 60e3).unref();
 
   async function convert(file) {
-    const src = path.join(UP, file);
-    if (!fs.existsSync(src)) { setJob(file, { status: "failed", error: "فایل اصلی پیدا نشد", tries: MAX_TRIES }); return; }
+    if (!store.exists(file)) { setJob(file, { status: "failed", error: "فایل اصلی پیدا نشد", tries: MAX_TRIES }); return; }
+    const source = await store.acquire(file);   // اگر روی S3 است، موقت دانلود می‌شود
+    try { await convertFrom(file, source.path); } finally { source.release(); }
+  }
+
+  async function convertFrom(file, src) {
     const inf = await info(src);
     if (!inf) { setJob(file, { status: "failed", error: "ویدئو خوانده نشد", tries: MAX_TRIES }); return; }
     const tmp = path.join(DIR, `.tmp-${file}-${process.pid}`);
@@ -231,6 +240,7 @@ function create(UP, db) {
       fs.rmSync(final, { recursive: true, force: true });
       fs.renameSync(tmp, final);
       done.add(file);
+      store.enqueueTree(`_hls/${file}`);
       setJob(file, { status: "done", took, error: null });
     } else {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -265,7 +275,7 @@ function create(UP, db) {
   function enqueue(url, { front = false } = {}) {
     const file = fileOf(url);
     if (!enabled || !file || isDone(file) || queued.has(file)) return false;
-    if (!fs.existsSync(path.join(UP, file))) return false;
+    if (!store.exists(file)) return false;
     const j = db.prepare("SELECT status, tries FROM hls_jobs WHERE file=?").get(file);
     if (j && j.status === "failed" && j.tries >= MAX_TRIES) return false;
     queued.add(file);

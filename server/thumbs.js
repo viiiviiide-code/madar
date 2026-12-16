@@ -30,7 +30,7 @@ const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$/;
 const extOf = (name) => String(name).toLowerCase().split(".").pop();
 const kindOf = (name) => (IMG_EXT.has(extOf(name)) ? "image" : VID_EXT.has(extOf(name)) ? "video" : null);
 
-function create(UP) {
+function create(UP, store = null) {   // store: فایل‌های منتقل‌شده به S3 (offload.js)
   const DIR = path.join(UP, "_thumbs");
   const MAX = Math.max(1, Number(process.env.THUMB_CONCURRENCY) || 2);
   const inflight = new Map();   // کلید → Promise (از ساخت تکراری جلوگیری می‌کند)
@@ -60,8 +60,8 @@ function create(UP) {
     if (!kind) return null;
     const abs = path.join(UP, file);
     if (path.dirname(abs) !== UP) return null;
-    let st; try { st = fs.statSync(abs); } catch (e) { return null; }
-    if (!st.isFile()) return null;
+    let st = null; try { st = fs.statSync(abs); } catch (e) { /* شاید روی S3 */ }
+    if (st ? !st.isFile() : !store?.has(file)) return null;
     return { file, abs, kind };
   }
 
@@ -80,6 +80,14 @@ function create(UP) {
   async function build({ file, abs, kind }, w) {
     const out = path.join(DIR, outName(file, w));
     try { if (fs.statSync(out).size > 0) return out; } catch (e) { /* هنوز نیست */ }
+    if (store?.has(`_thumbs/${outName(file, w)}`)) return out;
+    const src = store ? await store.acquire(file) : { path: abs, release() {} };
+    try { await render(src.path, file, kind, w, out); } finally { src.release(); }
+    store?.enqueue(`_thumbs/${outName(file, w)}`);
+    return out;
+  }
+
+  async function render(abs, file, kind, w, out) {
     fs.mkdirSync(DIR, { recursive: true });
     const tmp = `${out}.tmp-${process.pid}-${Date.now()}.jpg`;
     // ویدئو: «thumbnail» از بین ۶۰ فریم بعد از نقطهٔ seek، نماینده‌ترین (نه سیاه) را برمی‌دارد
@@ -100,10 +108,9 @@ function create(UP) {
       // (بدون فضای اضافه و بدون بایت اضافه، و آدرس یکنواخت می‌ماند)
       if (kind === "image" && /\.jpe?g$/i.test(file) && fs.statSync(tmp).size >= fs.statSync(abs).size * 0.85) {
         try { fs.linkSync(abs, out); } catch (e) { if (e.code !== "EEXIST") fs.copyFileSync(abs, out); }
-        return out;
+        return;
       }
       fs.renameSync(tmp, out);            // جابه‌جایی اتمی؛ خواننده هرگز فایل نیمه‌کاره نمی‌بیند
-      return out;
     } finally {
       try { fs.unlinkSync(tmp); } catch (e) { /* قبلاً جابه‌جا شده یا ساخته نشده */ }
     }

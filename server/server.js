@@ -6,20 +6,7 @@ const fs = require("fs");
 const { makeMatcher } = require("./textsearch");
 const crypto = require("crypto");
 
-// بارگذاری سبک .env (بدون نیاز به پکیج dotenv) — اگر server/.env وجود داشته باشد.
-(function loadEnvFile() {
-  const envPath = path.join(__dirname, ".env");
-  if (!fs.existsSync(envPath)) return;
-  fs.readFileSync(envPath, "utf8").split("\n").forEach((line) => {
-    const m = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
-    if (!m) return;
-    const key = m[1];
-    let val = (m[2] || "").trim();
-    if (val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
-    if (val.startsWith("'") && val.endsWith("'")) val = val.slice(1, -1);
-    if (!(key in process.env)) process.env[key] = val;
-  });
-})();
+require("./env");   // server/.env
 
 const db = require("./db");
 const { sign, requireAuth, requireAdmin, requireOwner, requireEditor } = require("./auth");
@@ -129,7 +116,11 @@ app.get("/api/public/media/:token/:mediaId", (req, res) => {
   }
   if (!isUploadUrl(url)) return res.status(404).json({ error: "not found" });
   const file = path.join(UP, url.slice("/uploads/".length));
-  if (!file.startsWith(UP + path.sep) || !fs.existsSync(file)) return res.status(404).json({ error: "not found" });
+  if (!file.startsWith(UP + path.sep)) return res.status(404).json({ error: "not found" });
+  if (!fs.existsSync(file)) {   // منتقل‌شده به S3
+    if (store.serve(url.slice("/uploads/".length), req, res, { cacheControl: "private, no-store", validators: false })) return;
+    return res.status(404).json({ error: "not found" });
+  }
   res.set("Content-Disposition", "inline");
   res.set("X-Content-Type-Options", "nosniff");
   res.sendFile(file, { headers: { "Cache-Control": "private, no-store" }, lastModified: false, etag: false });
@@ -170,7 +161,11 @@ app.get("/api/public/hls/:token/:mediaId/*", (req, res) => {
   const file = hls.urlFor(url) ? hls.fileOf(url) : null;
   if (!file) return res.status(404).json({ error: "not found" });
   const abs = path.join(hls.DIR, file, part);
-  if (!abs.startsWith(path.join(hls.DIR, file) + path.sep) || !fs.existsSync(abs)) return res.status(404).json({ error: "not found" });
+  if (!abs.startsWith(path.join(hls.DIR, file) + path.sep)) return res.status(404).json({ error: "not found" });
+  if (!fs.existsSync(abs)) {
+    if (store.serve(`_hls/${file}/${part}`, req, res, { cacheControl: "private, no-store", validators: false })) return;
+    return res.status(404).json({ error: "not found" });
+  }
   res.set("X-Content-Type-Options", "nosniff");
   res.type(part.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t");
   res.sendFile(abs, { headers: { "Cache-Control": "private, no-store" }, lastModified: false, etag: false });
@@ -179,7 +174,7 @@ app.get("/api/public/hls/:token/:mediaId/*", (req, res) => {
 // اپ ویندوز: جفت شدن با حساب سایت، فهرست و دیتابیس همگام‌سازی (با کلید دستگاه، نه ورود) — و در خود اپ،
 // حالت آفلاین (MADAR_OFFLINE=1). جزئیات در appsync.js
 require("./appsync").register(app, {
-  db, getUP: () => UP, getHlsDir: () => hls.DIR, isRestricted, visibleTemplateIdSet, visibleProjectIdSet,
+  db, getUP: () => UP, getHlsDir: () => hls.DIR, getStore: () => store, isRestricted, visibleTemplateIdSet, visibleProjectIdSet,
 });
 
 // صفحهٔ نخست پیش از ورود (فقط ویدئوهای انتخاب‌شده) — جزئیات در landing.js
@@ -295,16 +290,18 @@ app.delete("/api/users/:id/permissions/:permId", requireOwner, (req, res) => {
 });
 
 const UP = process.env.UPLOADS_DIR || path.join(__dirname, "..", "uploads");   // اپ ویندوز: فولدر دیتای خودش
-const thumbs = require("./thumbs").create(UP);   // بندانگشتی سبک (ffmpeg)؛ اگر ffmpeg نبود بی‌صدا غیرفعال است
 if (!fs.existsSync(UP)) fs.mkdirSync(UP, { recursive: true });
+// ذخیرهٔ فایل‌ها روی S3 (اگر در .env تنظیم شده باشد) — جزئیات در offload.js
+const store = require("./offload").create(UP, db);
+const thumbs = require("./thumbs").create(UP, store);   // بندانگشتی سبک (ffmpeg)؛ اگر ffmpeg نبود بی‌صدا غیرفعال است
 // پخش تکه‌تکه با چند کیفیت (HLS): صف تبدیل در پس‌زمینه با اولویت پایین — جزئیات در hls.js
-const hls = require("./hls").create(UP, db);
+const hls = require("./hls").create(UP, db, store);
 // ویدئوهای فعلی که هنوز تبدیل نشده‌اند یک دقیقه بعد از بالا آمدن سرور وارد صف می‌شوند (تیزرها اول)
 if (process.env.HLS_AUTO_BACKFILL !== "0") {
   setTimeout(() => { try { const n = hls.backfill(); if (n) console.log(`[hls] ${n} ویدئو در صف تبدیل`); } catch (e) { console.error("[hls]", e); } }, 60e3);
 }
 // نسخهٔ سبک تیزرها برای پیش‌نمایش صفحهٔ تمپلیت (صفحهٔ خودِ فعالیت فایل اصلی را پخش می‌کند) — جزئیات در teaserpreview.js
-const teaserPreview = require("./teaserpreview").create(UP, db);
+const teaserPreview = require("./teaserpreview").create(UP, db, store);
 if (process.env.TEASER_PREVIEW !== "0" && process.env.MADAR_OFFLINE !== "1") {
   setTimeout(() => { try { const n = teaserPreview.backfill(); if (n) console.log(`[teaser-preview] ${n} تیزر در صف`); } catch (e) { console.error("[teaser-preview]", e); } }, 15e3);
 }
@@ -316,6 +313,14 @@ app.use("/uploads", express.static(UP, {
     if (process.env.MADAR_OFFLINE === "1") res.setHeader("Cache-Control", "public, max-age=86400");
   },
 }));
+
+// فایلی که روی دیسک نیست ولی به S3 منتقل شده، با همان آدرس از S3 خوانده می‌شود
+app.use("/uploads", (req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  let rel;
+  try { rel = decodeURIComponent(req.path.slice(1)); } catch { return next(); }
+  if (!store.serve(rel, req, res)) next();
+});
 
 /* ---------- file upload ---------- */
 const storage = multer.diskStorage({
@@ -332,7 +337,11 @@ app.post("/api/upload", requireAdmin, upload.single("file"), (req, res) => {
   res.json({ url });
   thumbs.warm(url);   // بعد از پاسخ و در پس‌زمینه؛ آپلود را کند نمی‌کند
   hls.enqueue(url, { front: true });   // ویدئوی تازه: اول صف تبدیل HLS
+  store.enqueue(req.file.filename);   // فایل تازه → S3 (نسخه‌های ساخته‌شده خودشان در thumbs/hls/teaserpreview)
 });
+
+/* وضعیت S3 (برای مدیر): چند فایل منتقل شده، صف و خطاها */
+app.get("/api/s3/status", requireOwner, (req, res) => res.json(store.status()));
 
 /* وضعیت تبدیل HLS (برای مدیر): چند ویدئو آماده است، صف، کار جاری، خطاها و فضای دیسک */
 app.get("/api/hls/status", requireAdmin, (req, res) => res.json(hls.status()));
@@ -1412,3 +1421,4 @@ app.get("/api/works/:id/similar", (req, res) => {
 const PORT = process.env.PORT || 4000;
 // HOST: اپ ویندوز فقط روی 127.0.0.1 گوش می‌دهد (از شبکه در دسترس نیست)؛ سرور اصلی بدون HOST مثل قبل
 app.listen(PORT, process.env.HOST || undefined, () => console.log(`Madar API on http://localhost:${PORT}`));
+store.start();
