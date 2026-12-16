@@ -44,7 +44,7 @@ async function each(list, label, work) {
   const worker = async () => {
     while (next < list.length) {
       const f = list[next++];
-      try { bytes += await work(f.rel); }
+      try { const n = await work(f.rel); bytes += n; }   // «bytes += await» با چند کارگر هم‌زمان جمع را خراب می‌کرد
       catch (e) { failed.push(`${f.rel}: ${e.message}`); if (failed.length <= 5) console.warn("  ✗", failed[failed.length - 1]); }
       done++;
       if (Date.now() - last > 3000 || done === list.length) { last = Date.now(); console.log(`  ${label} ${done}/${list.length} — ${gb(bytes)} — ناموفق: ${failed.length}`); }
