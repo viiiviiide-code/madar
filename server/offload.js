@@ -127,23 +127,26 @@ function create(UP, db, env = process.env) {
     try { entries = fs.readdirSync(absOf(dirRel), { withFileTypes: true }); } catch { return; }
     for (const e of entries) (e.isDirectory() ? enqueueTree : enqueue)(`${dirRel}/${e.name}`);
   }
+  async function move(job) {
+    try {
+      await offload(job.rel);
+      db.prepare("DELETE FROM s3_queue WHERE rel=?").run(job.rel);
+    } catch (e) {
+      const tries = job.tries + 1;
+      const wait = Math.min(60, 2 ** tries) * 60e3;
+      db.prepare("UPDATE s3_queue SET tries=?, not_before=?, error=? WHERE rel=?")
+        .run(tries, Date.now() + wait, String(e.message || e).slice(0, 300), job.rel);
+      console.warn(`[s3] ${job.rel}: ${e.message} — تلاش دوباره ${wait / 60e3} دقیقهٔ دیگر`);
+    }
+  }
   async function pump() {
     if (busy || !moveNew) return;
     busy = true;
     try {
       for (;;) {
-        const job = db.prepare("SELECT * FROM s3_queue WHERE not_before<=? ORDER BY not_before LIMIT 1").get(Date.now());
-        if (!job) break;
-        try {
-          await offload(job.rel);
-          db.prepare("DELETE FROM s3_queue WHERE rel=?").run(job.rel);
-        } catch (e) {
-          const tries = job.tries + 1;
-          const wait = Math.min(60, 2 ** tries) * 60e3;
-          db.prepare("UPDATE s3_queue SET tries=?, not_before=?, error=? WHERE rel=?")
-            .run(tries, Date.now() + wait, String(e.message || e).slice(0, 300), job.rel);
-          console.warn(`[s3] ${job.rel}: ${e.message} — تلاش دوباره ${wait / 60e3} دقیقهٔ دیگر`);
-        }
+        const jobs = db.prepare("SELECT * FROM s3_queue WHERE not_before<=? ORDER BY not_before LIMIT 4").all(Date.now());
+        if (!jobs.length) break;
+        await Promise.all(jobs.map(move));
       }
     } catch (e) { console.error("[s3]", e); }
     finally { busy = false; }

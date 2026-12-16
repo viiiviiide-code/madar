@@ -79,7 +79,8 @@ function create({ endpoint, region = "us-east-1", bucket, accessKey, secretKey, 
     res.resume();
     if (res.statusCode === 404) return null;
     if (!ok(res)) { const e = new Error(`S3 HEAD ${key}: HTTP ${res.statusCode}`); e.status = res.statusCode; throw e; }
-    return { size: Number(res.headers["content-length"]) };
+    // etag برای آپلود تک‌تکه همان MD5 محتواست (برای --verify)
+    return { size: Number(res.headers["content-length"]), etag: String(res.headers.etag || "").replace(/"/g, "").toLowerCase() };
   }
   // پاسخ خام: ۲۰۰ / ۲۰۶ / ۴۱۶ / ۴۰۴ — تصمیم با فراخواننده
   const get = (key, { range, signal, keepTimeout } = {}) => request("GET", key, { headers: range ? { range } : {}, signal, keepTimeout });
