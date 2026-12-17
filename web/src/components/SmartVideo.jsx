@@ -12,9 +12,33 @@ import { toFa } from "../jalali";
 
 const VID_RE = /^\/uploads\/([A-Za-z0-9][A-Za-z0-9._-]*\.(mp4|webm|mov|mkv|m4v|avi))$/i;
 // آدرس نسخهٔ HLS یک آپلود (ممکن است هنوز ساخته نشده باشد — پخش‌کننده خودش برمی‌گردد سراغ فایل اصلی)
+// ?o=2: شمارهٔ نسخهٔ master (بعد از اضافه شدن ابعاد فایل اصلی)؛ مرورگر/CDN نسخهٔ قدیمی را که ۳۰ روز نگه می‌داشتند نمی‌دهند
 export const hlsUrlOf = (src) => {
   const m = VID_RE.exec(String(src || ""));
-  return m ? `/uploads/_hls/${m[1]}/master.m3u8` : null;
+  return m ? `/uploads/_hls/${m[1]}/master.m3u8?o=2` : null;
+};
+
+/* شروع سریع‌تر: هم‌زمان با بارگذاری hls.js، فهرست اصلی ← فهرست کم‌کیفیت‌ترین پله ← اولین تکه را از قبل می‌گیریم
+   (به‌جای اینکه پشت سر هم و بعد از آماده شدن پخش‌کننده درخواست شوند). پاسخ‌ها قابل کش‌اند و hls.js از کش مرورگر برمی‌دارد. */
+const warmed = new Set();
+const warmHls = (url) => {
+  if (!url || warmed.has(url) || typeof fetch !== "function") return;
+  warmed.add(url);
+  const dir = (u) => u.slice(0, u.lastIndexOf("/") + 1);
+  const get = (u) => fetch(u).then((r) => (r.ok ? r : Promise.reject(new Error("x"))));
+  get(url).then((r) => r.text()).then((t) => {
+    const L = t.split(/\r?\n/); let best = null, bw = Infinity;
+    for (let i = 0; i < L.length; i++) {
+      const m = L[i].startsWith("#EXT-X-STREAM-INF") && /[:,]BANDWIDTH=(\d+)/.exec(L[i]);
+      if (m && +m[1] < bw && L[i + 1]) { bw = +m[1]; best = L[i + 1].trim(); }
+    }
+    if (!best || /^[a-z]+:|^\//i.test(best)) return;
+    const lvl = dir(url) + best;
+    return get(lvl).then((r) => r.text()).then((p) => {
+      const seg = p.split(/\r?\n/).find((l) => l && !l.startsWith("#"));
+      if (seg && !/^[a-z]+:|^\//i.test(seg.trim())) return get(dir(lvl) + seg.trim()).then((r) => r.arrayBuffer());
+    });
+  }).catch(() => {});
 };
 
 // آدرس‌هایی که معلوم شده نسخهٔ HLS ندارند (تا پایان این بازدید دوباره امتحان نمی‌شوند)
@@ -79,6 +103,7 @@ const SmartVideo = forwardRef(function SmartVideo({ src, hls: hlsProp, qualityMe
       return () => { dead = true; v.removeEventListener("error", onErr); };
     }
 
+    if (!isDesktopApp()) warmHls(hlsSrc);
     loadHls().then((Hls) => {
       if (dead) return;
       if (!Hls.isSupported()) { useOriginal(); return; }

@@ -19,6 +19,7 @@ const args = new Set(process.argv.slice(2));
 const UP = path.resolve(process.env.UPLOADS_DIR || path.join(__dirname, "..", "..", "uploads"));
 const DRY = args.has("--dry-run");
 const CONC = Math.max(1, Number(process.env.HLS_MAINT_CONCURRENCY) || 4);
+const WARM_N = Math.max(2, Number([...args].map((a) => /^--warm=(\d+)$/.exec(a)).find(Boolean)?.[1]) || 2);   // --warm=3 → سه تکهٔ اول هر پله
 const SID = "com.vivide.original";
 
 async function pool(list, label, work) {
@@ -93,7 +94,7 @@ async function pin(store) {
 
 async function warm(store) {
   // برای هر ویدئو: دو تکهٔ اول کم‌کیفیت‌ترین پله (شروع پخش از آن است) و تکهٔ اول بقیهٔ پله‌ها
-  const rows = db.prepare("SELECT rel FROM s3_objects WHERE rel LIKE '\\_hls/%/s000_.ts' ESCAPE '\\'").all().map((r) => r.rel);
+  const rows = db.prepare("SELECT rel FROM s3_objects WHERE rel LIKE '\\_hls/%/s00__.ts' ESCAPE '\\'").all().map((r) => r.rel);
   const byFile = new Map();
   for (const rel of rows) {
     const [, file, rung, seg] = rel.split("/");
@@ -101,7 +102,7 @@ async function warm(store) {
     const f = byFile.get(file); f.max = Math.max(f.max, +rung); f.items.push({ rel, rung: +rung, seg });
   }
   const list = [];
-  for (const f of byFile.values()) for (const it of f.items) if (it.seg === "s0000.ts" || it.rung === f.max && it.seg === "s0001.ts") list.push(it.rel);
+  for (const f of byFile.values()) for (const it of f.items) { const k = +/s(\d+)\.ts/.exec(it.seg)[1]; if (k < WARM_N) list.push(it.rel); }
   console.log(`${list.length} تکه از ${byFile.size} ویدئو`);
   if (DRY) return;
   let bytes = 0;
@@ -116,13 +117,13 @@ async function warm(store) {
 (async () => {
   const store = require("../offload").create(UP, db);
   if (!store.enabled) { console.error("S3 تنظیم نشده (server/.env)"); process.exit(1); }
-  const known = ["--tag", "--pin", "--warm", "--dry-run"];
+  const known = ["--tag", "--pin", "--warm", "--dry-run", `--warm=${WARM_N}`];
   const unknown = [...args].filter((a) => !known.includes(a));
-  if (unknown.length || !(args.has("--tag") || args.has("--pin") || args.has("--warm"))) {
+  if (unknown.length || !(args.has("--tag") || args.has("--pin") || (args.has("--warm") || [...args].some((a) => a.startsWith("--warm="))))) {
     console.error("استفاده: bash hls-maint.sh [--tag] [--pin] [--warm] [--dry-run]"); process.exit(unknown.length ? 1 : 0);
   }
   if (args.has("--tag")) await tag(store);
   if (args.has("--pin")) await pin(store);
-  if (args.has("--warm")) await warm(store);
+  if ((args.has("--warm") || [...args].some((a) => a.startsWith("--warm=")))) await warm(store);
   process.exit(process.exitCode || 0);
 })().catch((e) => { console.error(e); process.exit(1); });

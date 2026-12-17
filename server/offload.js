@@ -96,6 +96,7 @@ function create(UP, db, env = process.env) {
     }
     db.prepare("INSERT OR REPLACE INTO s3_objects (rel,size,mtime,uploaded_at) VALUES (?,?,?,?)")
       .run(rel, st.size, Math.floor(st.mtimeMs), new Date().toISOString());
+    if (/^_hls\/.+\/s000[0-3]\.ts$/.test(rel)) client.get(keyOf(rel), {}).then((r) => r.resume(), () => {});   // اولین تکه‌ها را یک‌بار بخوان تا اولین بازدیدکننده معطل نشود
     if (!keep && !PINNED_RE.test(rel)) {   // فهرست‌های HLS (.m3u8) کوچک‌اند؛ روی دیسک می‌مانند تا شروع پخش از S3 معطل نشود
       const now = localStat(rel);
       if (now && now.size === st.size && now.mtimeMs === st.mtimeMs) {   // در این فاصله عوض نشده باشد
