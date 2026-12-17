@@ -25,6 +25,9 @@ function create(UP, db, env = process.env) {
   const enabled = !offline && !missing.length;
   const moveNew = enabled && env.S3_MOVE_NEW !== "0";
   const keepLocal = env.S3_KEEP_LOCAL === "1";
+  // آزمایش/انتخاب منبع خواندن: "video" = ویدئوها از S3 خوانده شوند حتی اگر روی دیسک هم باشند؛ "all" = همه. خالی = اول دیسک.
+  const readFirst = enabled && ["video", "all"].includes(env.S3_READ_FIRST) ? env.S3_READ_FIRST : "";
+  const VIDEO_RE = /\.(mp4|webm|mov|mkv|m4v|avi|ogv)$/i;
   const delayMs = (env.S3_MOVE_DELAY_SEC != null && env.S3_MOVE_DELAY_SEC !== "" ? Number(env.S3_MOVE_DELAY_SEC) : 120) * 1000;
   const keyPrefix = env.S3_PREFIX != null ? env.S3_PREFIX.replace(/^\/+/, "") : "uploads/";
   const client = enabled ? s3.create({
@@ -44,6 +47,7 @@ function create(UP, db, env = process.env) {
   const row = (rel) => (enabled ? db.prepare("SELECT * FROM s3_objects WHERE rel=?").get(rel) : undefined);
   const has = (rel) => !!row(rel);
   const exists = (rel) => !!localStat(rel) || has(rel);
+  const readsFirst = (rel) => !!readFirst && (readFirst === "all" || VIDEO_RE.test(rel)) && has(rel);
   const statOf = (rel) => {
     const st = localStat(rel);
     if (st) return { size: st.size, mtimeMs: st.mtimeMs };
@@ -178,6 +182,7 @@ function create(UP, db, env = process.env) {
     const modified = new Date(r.mtime).toUTCString();
     res.setHeader("Content-Type", mimeOf(rel));
     res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("X-Storage", "s3");   // برای آزمایش: در DevTools معلوم است فایل از کجا آمده
     res.setHeader("Cache-Control", cacheControl);
     res.setHeader("Content-Disposition", "inline");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -223,14 +228,14 @@ function create(UP, db, env = process.env) {
   }
 
   const status = () => ({
-    enabled, moveNew, keepLocal, missing: enabled ? [] : missing,
+    enabled, moveNew, keepLocal, readFirst, missing: enabled ? [] : missing,
     objects: offline ? 0 : db.prepare("SELECT COUNT(*) c, COALESCE(SUM(size),0) bytes FROM s3_objects").get(),
     queue: offline ? 0 : db.prepare("SELECT COUNT(*) c FROM s3_queue").get().c,
     errors: offline ? [] : db.prepare("SELECT rel, tries, error FROM s3_queue WHERE error IS NOT NULL ORDER BY not_before DESC LIMIT 20").all(),
   });
 
   return {
-    enabled, missing, client, keyOf, has, exists, statOf, list, acquire, offload, restore,
+    enabled, missing, client, keyOf, has, exists, readsFirst, statOf, list, acquire, offload, restore,
     enqueue, enqueueTree, start, serve, status,
   };
 }

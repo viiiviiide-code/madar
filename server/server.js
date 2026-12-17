@@ -305,8 +305,17 @@ const teaserPreview = require("./teaserpreview").create(UP, db, store);
 if (process.env.TEASER_PREVIEW !== "0" && process.env.MADAR_OFFLINE !== "1") {
   setTimeout(() => { try { const n = teaserPreview.backfill(); if (n) console.log(`[teaser-preview] ${n} تیزر در صف`); } catch (e) { console.error("[teaser-preview]", e); } }, 15e3);
 }
+// S3_READ_FIRST=video|all: این فایل‌ها حتی اگر روی دیسک هم باشند از S3 خوانده می‌شوند (آزمایش سرعت؛ بدون پاک کردن چیزی)
+app.use("/uploads", (req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  let rel;
+  try { rel = decodeURIComponent(req.path.slice(1)); } catch { return next(); }
+  if (store.readsFirst(rel) && store.serve(rel, req, res)) return;
+  next();
+});
 app.use("/uploads", express.static(UP, {
   setHeaders: (res) => {
+    res.setHeader("X-Storage", "disk");
     // hint browsers/download-managers to play inline rather than download
     res.setHeader("Content-Disposition", "inline");
     // اپ ویندوز (آفلاین): نام فایل‌ها یکتاست؛ بدون پرسیدن دوبارهٔ هر فایل (ETag) از کش مرورگر خوانده شود
