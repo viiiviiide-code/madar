@@ -28,6 +28,7 @@ function create(UP, db, env = process.env) {
   // آزمایش/انتخاب منبع خواندن: "video" = ویدئوها از S3 خوانده شوند حتی اگر روی دیسک هم باشند؛ "all" = همه. خالی = اول دیسک.
   const readFirst = enabled && ["video", "all"].includes(env.S3_READ_FIRST) ? env.S3_READ_FIRST : "";
   const VIDEO_RE = /\.(mp4|webm|mov|mkv|m4v|avi|ogv)$/i;
+  const PINNED_RE = /^_hls\/.+\.m3u8$/;
   const delayMs = (env.S3_MOVE_DELAY_SEC != null && env.S3_MOVE_DELAY_SEC !== "" ? Number(env.S3_MOVE_DELAY_SEC) : 120) * 1000;
   const keyPrefix = env.S3_PREFIX != null ? env.S3_PREFIX.replace(/^\/+/, "") : "uploads/";
   const client = enabled ? s3.create({
@@ -95,7 +96,7 @@ function create(UP, db, env = process.env) {
     }
     db.prepare("INSERT OR REPLACE INTO s3_objects (rel,size,mtime,uploaded_at) VALUES (?,?,?,?)")
       .run(rel, st.size, Math.floor(st.mtimeMs), new Date().toISOString());
-    if (!keep) {
+    if (!keep && !PINNED_RE.test(rel)) {   // فهرست‌های HLS (.m3u8) کوچک‌اند؛ روی دیسک می‌مانند تا شروع پخش از S3 معطل نشود
       const now = localStat(rel);
       if (now && now.size === st.size && now.mtimeMs === st.mtimeMs) {   // در این فاصله عوض نشده باشد
         fs.unlinkSync(absOf(rel));

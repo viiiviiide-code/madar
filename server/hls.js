@@ -39,6 +39,8 @@ function inWindow(w, m = tzNow()) {
   return s < e ? m >= s && m < e : m >= s || m < e;
 }
 
+const ORIGINAL_DATA_ID = "com.vivide.original";
+
 function create(UP, db, store) {
   const DIR = path.join(UP, "_hls");
   const MAX = Math.max(1, Number(process.env.HLS_CONCURRENCY) || 1);
@@ -157,6 +159,8 @@ function create(UP, db, store) {
   /* master.m3u8: one line per quality with its real peak/average bitrate (from the segments) and size */
   function writeMaster(out, inf, rungs, portrait) {
     const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-INDEPENDENT-SEGMENTS"];
+    // ابعاد فایل اصلی (که همیشه می‌ماند و بالاتر از همهٔ پله‌هاست) تا پخش‌کننده بداند گزینهٔ «اصلی» چه کیفیتی دارد
+    lines.push(`#EXT-X-SESSION-DATA:DATA-ID="${ORIGINAL_DATA_ID}",VALUE="${inf.w}x${inf.h}"`);
     rungs.forEach((h, i) => {
       const dir = path.join(out, String(i));
       const pl = fs.readFileSync(path.join(dir, "index.m3u8"), "utf8");
