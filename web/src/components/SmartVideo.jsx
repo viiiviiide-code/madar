@@ -110,7 +110,10 @@ const SmartVideo = forwardRef(function SmartVideo({ src, hls: hlsProp, qualityMe
       // اپ ویندوز: فایل‌ها روی دیسک خودِ دستگاه‌اند؛ جلوتر بافر کنیم تا روی سیستم‌های کند هنگام دیکد گیر نکند
       const local = (() => { try { return localStorage.getItem("rahavard_desktop") === "1"; } catch { return false; } })();
       const h = new Hls({
-        capLevelToPlayerSize: !qualityMenu, startLevel: -1, enableWorker: true,
+        capLevelToPlayerSize: !qualityMenu, enableWorker: true,
+        // hls.js خودش از «اولین پلهٔ فهرست» (۱۰۸۰، سنگین‌ترین) شروع می‌کرد؛ روی سایت از سبک‌ترین پله شروع می‌کنیم (۰ = کم‌بیت‌ریت‌ترین)
+        // و بعد از اولین تکه، خودکار بالا می‌رود. اپ ویندوز فایل را از دیسک می‌خواند و همان رفتار قبلی را دارد.
+        startLevel: local ? -1 : 0,
         startPosition: r ? r.t : -1,
         maxBufferLength: local ? 60 : 30, maxMaxBufferLength: local ? 120 : 600, backBufferLength: local ? 20 : Infinity,
       });
