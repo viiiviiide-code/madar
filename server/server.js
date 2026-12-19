@@ -1411,6 +1411,71 @@ app.post("/api/works/:id/duplicate", requireAdmin, (req, res) => {
   res.json({ ...hydrateWork(db.prepare("SELECT * FROM works WHERE id=?").get(newId)), moved: move });
 });
 
+/* ساخت آلبوم: چند اثر یک فعالیت در اولین اثرِ فهرست ادغام می‌شوند.
+   فایل‌های بقیه (به ترتیب فهرست) به اثر اصلی اضافه می‌شود؛ عنوان و مشخصات اثر اصلی می‌ماند، نوع‌ها و کلیدواژه‌ها
+   ترکیب می‌شود، بازدید/لایک/دیدگاه هر پلتفرم جمع و پخش تلویزیونی منتقل می‌شود. اثرهای دیگر حذف می‌شوند
+   (فایل‌ها پاک نمی‌شوند: همه به اثر اصلی رفته‌اند). یک تراکنش: یا همه، یا هیچ. */
+app.post("/api/projects/:pid/works/merge", requireAdmin, (req, res) => {
+  const pid = Number(req.params.pid);
+  if (!canSeeProject(req, pid)) return res.status(403).json({ error: "دسترسی به این فعالیت را نداری" });
+  if (!requireProjectUnlocked(req, res, pid)) return;
+  const ids = [...new Set((Array.isArray(req.body && req.body.ids) ? req.body.ids : []).map(Number).filter(Boolean))];
+  if (ids.length < 2) return res.status(400).json({ error: "حداقل دو اثر انتخاب کن" });
+  if (ids.length > 200) return res.status(400).json({ error: "حداکثر ۲۰۰ اثر در هر آلبوم" });
+  const works = ids.map((id) => db.prepare("SELECT * FROM works WHERE id=? AND project_id=?").get(id, pid));
+  if (works.some((w) => !w)) return res.status(404).json({ error: "یکی از آثار پیدا نشد یا در این فعالیت نیست" });
+  const main = works[0];
+
+  const mediaFor = (w) => {
+    const rows = db.prepare("SELECT url,kind,orig_name,expect,link_mode FROM work_media WHERE work_id=? ORDER BY sort_order, id").all(w.id);
+    return rows.length || !w.url ? rows : [{ url: w.url, kind: guessMediaKind(w.url, w.type), orig_name: null, expect: null, link_mode: null }];
+  };
+
+  db.transaction(() => {
+    // فایل‌ها: اصلی اول، بعد بقیه به ترتیب فهرست؛ آدرس تکراری یک‌بار
+    const seen = new Set(), all = [];
+    for (const w of works) for (const m of mediaFor(w)) { if (m.url && !seen.has(m.url)) { seen.add(m.url); all.push(m); } }
+    db.prepare("DELETE FROM work_media WHERE work_id=?").run(main.id);
+    const ins = db.prepare("INSERT INTO work_media (work_id,url,kind,sort_order,orig_name,expect,link_mode) VALUES (?,?,?,?,?,?,?)");
+    all.forEach((m, i) => ins.run(main.id, m.url, m.kind || "image", i, m.orig_name || null, m.expect || null, m.link_mode || null));
+
+    // نوع‌ها (ممکن است چندتایی با ویرگول باشد)، کلیدواژه‌ها، نام‌های فایل اکسل
+    const types = [...new Set(works.flatMap((w) => String(w.type || "").split(",").map((x) => x.trim()).filter(Boolean)))];
+    const kws = [...new Set(works.flatMap((w) => keywordsOf(w.id)))];
+    const names = [...new Set(works.flatMap((w) => String(w.file_name || "").split(/[|\n\r]+/).map((x) => x.trim()).filter(Boolean)))];
+    saveKeywords(main.id, kws);
+    db.prepare("UPDATE works SET type=?, url=?, file_name=?, featured=?, event_date=COALESCE(event_date,?) WHERE id=?").run(
+      types.join(",") || main.type, firstDisplayableMediaUrl(all) || main.url || null, names.length ? names.join("|") : null,
+      works.some((w) => w.featured) ? 1 : 0, (works.find((w) => w.event_date) || {}).event_date || null, main.id);
+
+    // بازدید/لایک/دیدگاه هر پلتفرم جمع می‌شود؛ پخش تلویزیونی منتقل می‌شود
+    const pv = new Map(db.prepare("SELECT platform_id,views,likes,comments FROM work_platform_views WHERE work_id=?").all(main.id).map((r) => [r.platform_id, r]));
+    for (const w of works.slice(1)) {
+      for (const r of db.prepare("SELECT platform_id,views,likes,comments FROM work_platform_views WHERE work_id=?").all(w.id)) {
+        const cur = pv.get(r.platform_id);
+        if (cur) { cur.views = (cur.views || 0) + (r.views || 0); cur.likes = (cur.likes || 0) + (r.likes || 0); cur.comments = (cur.comments || 0) + (r.comments || 0); }
+        else pv.set(r.platform_id, { ...r });
+      }
+    }
+    db.prepare("DELETE FROM work_platform_views WHERE work_id=?").run(main.id);
+    const insPv = db.prepare("INSERT INTO work_platform_views (work_id,platform_id,views,likes,comments) VALUES (?,?,?,?,?)");
+    pv.forEach((r, platformId) => insPv.run(main.id, platformId, r.views || 0, r.likes || 0, r.comments || 0));
+    const haveTv = new Set(db.prepare("SELECT platform_id,date,time FROM tv_broadcasts WHERE work_id=?").all(main.id).map((t) => `${t.platform_id}|${t.date}|${t.time}`));
+    const insTv = db.prepare("INSERT INTO tv_broadcasts (work_id,platform_id,date,time) VALUES (?,?,?,?)");
+    for (const w of works.slice(1)) {
+      for (const t of db.prepare("SELECT platform_id,date,time FROM tv_broadcasts WHERE work_id=?").all(w.id)) {
+        const k = `${t.platform_id}|${t.date}|${t.time}`;
+        if (!haveTv.has(k)) { haveTv.add(k); insTv.run(main.id, t.platform_id, t.date, t.time); }
+      }
+    }
+    // کپی‌هایی که از یکی از این اثرها ساخته شده بودند، به اثر اصلی وصل شوند (نه به اثرِ حذف‌شده)
+    for (const w of works.slice(1)) db.prepare("UPDATE works SET copied_from_work_id=? WHERE copied_from_work_id=?").run(main.id, w.id);
+    for (const w of works.slice(1)) db.prepare("DELETE FROM works WHERE id=?").run(w.id);
+  })();
+
+  res.json(hydrateWork(db.prepare("SELECT * FROM works WHERE id=?").get(main.id)));
+});
+
 /* تطبیق اثرهای اکسل با فایل‌های آپلودشده (نام فایل در اکسل ← فایل) — recon.js */
 const recon = require("./recon").create(app, { db, requireAdmin, canSeeProject, requireProjectUnlocked, saveKeywords });
 

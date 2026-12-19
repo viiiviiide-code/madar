@@ -125,6 +125,7 @@ export const api = {
   },
   work: (id) => get("/api/works/" + id),
   addWork: (w) => send("POST")("/api/works", w),
+  mergeWorks: (projectId, ids) => send("POST")(`/api/projects/${projectId}/works/merge`, { ids }),
   // تطبیق اثرهای اکسل با فایل‌ها (server/recon.js)
   importRows: (projectId, rows, dry = false) => send("POST")(`/api/projects/${projectId}/import-rows`, { rows, dry }),
   claimFile: (projectId, f) => send("POST")(`/api/projects/${projectId}/files/claim`, f),

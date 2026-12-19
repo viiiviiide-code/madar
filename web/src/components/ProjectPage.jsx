@@ -17,6 +17,7 @@ import CopyWorkModal from "./CopyWorkModal.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, cancelTarget } from "../uploads";
 import BatchUpload, { batchCount } from "./BatchUpload.jsx";
 import FileRecon from "./FileRecon.jsx";
+import AlbumMergeModal from "./AlbumMergeModal.jsx";
 import ActTitle from "./ActTitle.jsx";
 import ReorderActivities from "./ReorderActivities.jsx";
 import TeaserPicker from "./TeaserPicker.jsx";
@@ -132,6 +133,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkCopyOpen, setBulkCopyOpen] = useState(false);
+  const [albumOpen, setAlbumOpen] = useState(false);   // ساخت آلبوم از آثار انتخاب‌شده
   const teaserRef  = useRef(null);
   const teaserSum = summarize(useUploads(`teaser:${projectId}`));
   const teaserPct = teaserSum ? teaserSum.pct : null;
@@ -697,6 +699,13 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           />
         )}
 
+        {albumOpen && selectedWorks.length > 1 && (
+          <AlbumMergeModal
+            projectId={project.id} works={selectedWorks}
+            onClose={() => setAlbumOpen(false)}
+            onDone={() => { setAlbumOpen(false); exitSelectMode(); setRefresh((x) => x + 1); }}
+          />
+        )}
         {bulkCopyOpen && selectedWorks.length > 0 && (
           <CopyWorkModal
             works={selectedWorks}
@@ -769,6 +778,12 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
               <button className="btn ghost sm" onClick={() => setSelectedIds(new Set(works.map((w) => w.id)))}>
                 انتخاب همه ({toFa(works.length)})
               </button>
+              {canManage && (
+                <button className="btn gold sm" disabled={selectedIds.size < 2} onClick={() => setAlbumOpen(true)}
+                  title={selectedIds.size < 2 ? "حداقل دو اثر انتخاب کن" : "فایل‌های آثار انتخاب‌شده را در یک اثر (آلبوم) جمع کن"}>
+                  <Images size={14} /> ساخت آلبوم
+                </button>
+              )}
               <button className="btn gold sm" disabled={selectedIds.size === 0} onClick={() => setBulkCopyOpen(true)}>
                 <FolderInput size={14} /> کپی به فعالیت دیگر
               </button>
