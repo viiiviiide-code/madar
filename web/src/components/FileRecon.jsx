@@ -65,7 +65,7 @@ function WorkPicker({ pending, hint, onPick, busy }) {
   );
 }
 
-export default function FileRecon({ projectId, onClose, onChanged, initialTab = "pending" }) {
+export default function FileRecon({ projectId, onClose, onChanged, initialTab = "pending", incoming, onIncomingTaken }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState(initialTab);
@@ -112,6 +112,11 @@ export default function FileRecon({ projectId, onClose, onChanged, initialTab = 
       });
     });
   };
+
+  // فایل‌هایی که روی بخش دیگری از صفحه رها شده‌اند (نه فقط کادر خط‌چین) همین‌جا تحویل می‌گیریم
+  useEffect(() => {
+    if (incoming && incoming.length) { sendFiles(incoming); onIncomingTaken?.(); }
+  }, [incoming]);
 
   const attachTo = async (l, p) => {
     setBusy(true);

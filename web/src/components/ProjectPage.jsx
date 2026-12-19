@@ -84,6 +84,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const [batchOpen, setBatchOpen] = useState(() => batchCount(projectId) > 0);
   const [reconOpen, setReconOpen] = useState(false);   // تطبیق اثرهای اکسل با فایل‌ها (FileRecon)
   const [dropFiles, setDropFiles] = useState(null);
+  const [reconDrop, setReconDrop] = useState(null);     // فایل‌های رهاشده روی صفحه، وقتی «تطبیق فایل‌ها» باز است
+  const reconOpenRef = useRef(false);
+  reconOpenRef.current = reconOpen;
   const [dragActive, setDragActive] = useState(false);
   const canDrop = !!(admin && project && !(project.templateLocked && !isOwner));
   useEffect(() => {
@@ -109,7 +112,10 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
       if (!hasFiles(e)) return;
       e.preventDefault();
       const files = Array.from(e.dataTransfer.files || []);
-      if (files.length) { setDropFiles(files); setBatchOpen(true); }
+      if (!files.length) return;
+      // دو پنل آپلود از هم جدایند: هر فایلی که روی صفحه رها شود به همان پنلی می‌رود که باز است
+      if (reconOpenRef.current) setReconDrop(files);
+      else { setDropFiles(files); setBatchOpen(true); }
     };
     window.addEventListener("dragenter", onOver, true);
     window.addEventListener("dragover", onOver, true);
@@ -616,14 +622,14 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
             {admin && (
               <div className="row-head-actions">
                 {canDrop && (
-                  <button className={`btn ghost sm ${batchOpen ? "on" : ""}`} onClick={() => setBatchOpen((v) => !v)}
+                  <button className={`btn ghost sm ${batchOpen ? "on" : ""}`} onClick={() => { setBatchOpen((v) => !v); setReconOpen(false); }}
                     title="چند فایل را یکجا آپلود کنید (یا فایل‌ها را روی صفحه بکشید و رها کنید)">
                     <Upload size={14} /> آپلود گروهی
                     {!batchOpen && batchCount(project.id) > 0 && <span className="count-badge">{toFa(batchCount(project.id))}</span>}
                   </button>
                 )}
                 {canDrop && (
-                  <button className={`btn ghost sm ${reconOpen ? "on" : ""}`} onClick={() => setReconOpen((v) => !v)}
+                  <button className={`btn ghost sm ${reconOpen ? "on" : ""}`} onClick={() => { setReconOpen((v) => !v); setBatchOpen(false); }}
                     title="آثاری که از اکسل آمده‌اند را با فایل‌هایشان تطبیق بده و وضعیت را ببین">
                     <FileSpreadsheet size={14} /> تطبیق فایل‌ها
                     {!reconOpen && works.filter((w) => w.needsFile).length > 0 && <span className="count-badge warn">{toFa(works.filter((w) => w.needsFile).length)}</span>}
@@ -658,7 +664,8 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
         )}
 
         {reconOpen && canDrop && (
-          <FileRecon projectId={project.id} onClose={() => setReconOpen(false)} onChanged={() => setRefresh((x) => x + 1)} />
+          <FileRecon projectId={project.id} onClose={() => setReconOpen(false)} onChanged={() => setRefresh((x) => x + 1)}
+            incoming={reconDrop} onIncomingTaken={() => setReconDrop(null)} />
         )}
         {batchOpen && canDrop && (
           <BatchUpload
@@ -670,7 +677,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
         )}
         {dragActive && (
           <div className="drop-overlay" aria-hidden="true">
-            <div><Upload size={34} /><b>رها کنید تا آپلود گروهی شروع شود</b><span>هر فایل یک اثر جدا در همین فعالیت می‌شود</span></div>
+            {reconOpen
+              ? <div><FileSpreadsheet size={34} /><b>رها کنید تا به اثرهای اکسل وصل شود</b><span>هر فایل با نام اصلی‌اش به اثر مربوط می‌رود (پنل «تطبیق فایل‌ها»)</span></div>
+              : <div><Upload size={34} /><b>رها کنید تا آپلود گروهی شروع شود</b><span>هر فایل یک اثر جدا در همین فعالیت می‌شود</span></div>}
           </div>
         )}
 
@@ -678,7 +687,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           <AddWork
             projectId={project.id} types={types} reloadMeta={reloadMeta}
             copyFrom={copySource}
-            onImported={() => setReconOpen(true)}
+            onImported={() => { setReconOpen(true); setBatchOpen(false); }}
             onAdded={() => {
               setAddOpen(false);
               setCopySource(null);
