@@ -1103,7 +1103,9 @@ app.get("/api/works", (req, res) => {
       : db.prepare("SELECT work_id, text FROM work_keywords").all();
     const kw = new Map();
     for (const r of kwRows) { const a = kw.get(r.work_id); if (a) a.push(r.text); else kw.set(r.work_id, [r.text]); }
-    rows = rows.filter((w) => matcher([w.title, w.descr, w.axis, w.campaign, ...(kw.get(w.id) || [])]));
+    // مدیر می‌تواند با نام فایلِ اکسل هم جستجو کند (نام فایل فقط به مدیر داده می‌شود)
+    const withFile = !!(req.user && req.user.role === "admin");
+    rows = rows.filter((w) => matcher([w.title, w.descr, w.axis, w.campaign, ...(withFile ? [w.file_name] : []), ...(kw.get(w.id) || [])]));
   }
   if (!projectId && isRestricted(req.user)) {
     const allowed = visibleProjectIdSet(req.user);
@@ -1114,7 +1116,12 @@ app.get("/api/works", (req, res) => {
   const limit = Math.max(0, parseInt(req.query.limit, 10) || 0);
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
   if (limit) rows = rows.slice(offset, offset + limit);
-  res.json(rows.map(({ _views, ...w }) => hydrateWork(w)));
+  const isAdminReq = !!(req.user && req.user.role === "admin");
+  res.json(rows.map(({ _views, ...w }) => {
+    const h = hydrateWork(w);
+    if (isAdminReq && w.file_name) h.fileName = String(w.file_name).split(/[|\n\r]+/).map((x) => x.trim()).filter(Boolean).join(" | ");
+    return h;
+  }));
 });
 
 /* featured works belonging to a template (across all its projects) */

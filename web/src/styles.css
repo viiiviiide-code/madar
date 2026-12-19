@@ -3664,3 +3664,6 @@ select{cursor:pointer}
 .rc-loose .rc-side{flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .rc-names i{min-width:0}
 .rc-names span>i:first-child:not(:only-child){min-width:84px}
+.wr-fname{display:inline-flex;align-items:center;gap:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+.wr-fname svg{flex-shrink:0;color:var(--faint)}
+p.wr-fname{margin:4px 0 0}

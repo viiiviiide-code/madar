@@ -722,7 +722,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           <div className="search-box small flex-1">
             <Search size={16} className="muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)}
-              placeholder="جستجو در عنوان، شرح، محور، کمپین، کلیدواژه…" />
+              placeholder={admin ? "جستجو در عنوان، شرح، محور، کمپین، کلیدواژه، نام فایل…" : "جستجو در عنوان، شرح، محور، کمپین، کلیدواژه…"} />
             {q && <button className="x-btn" onClick={() => setQ("")}><X size={14} /></button>}
           </div>
           <div className="sort">
@@ -822,6 +822,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                   </div>
                   <h3>{!!w.featured && <Star size={13} className="title-star" fill="currentColor" />} {w.title}</h3>
                   <p className="muted-sm">{w.axis}{w.axis && w.campaign ? " · " : ""}{w.campaign}</p>
+                  {admin && w.fileName && <p className="wr-fname" title="نام فایل در اکسل (فقط برای مدیر)"><FileSpreadsheet size={12} /> <bdi>{w.fileName}</bdi></p>}
                 </div>
               </div>
             ))}
@@ -877,6 +878,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                     <span>محور: {w.axis || "—"}</span>
                     <span>کمپین: {w.campaign || "—"}</span>
                     {w.event_date && <span>تاریخ: {formatJalali(w.event_date)}</span>}
+                    {admin && w.fileName && <span className="wr-fname" title="نام فایل در اکسل (فقط برای مدیر)"><FileSpreadsheet size={12} /> <bdi>{w.fileName}</bdi></span>}
                     {w.statsHiddenBy && !admin ? null : (
                       <span title={w.statsHiddenBy ? "آمار برای بازدیدکننده‌ها مخفی است" : undefined}>
                         {w.statsHiddenBy ? <EyeOff size={12} /> : <Eye size={12} />} {fmtNum(w.totalViews)}
