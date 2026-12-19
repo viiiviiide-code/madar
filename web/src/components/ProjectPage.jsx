@@ -4,7 +4,7 @@ import {
   ChevronRight, Plus, Trash2, MoveRight, MoveLeft, Search, ArrowUpDown,
   Upload, Play, Maximize2, Minimize2, LayoutGrid, List as ListIcon, Eye, EyeOff, RefreshCw, X,
   RotateCcw, Volume2, VolumeX, Film, Info, Star, Copy, Link2, Camera, Save, Edit3, FolderInput, Lock, CheckSquare,
-  SearchX, FolderOpen, ListOrdered, Clapperboard, Images,
+  SearchX, FolderOpen, ListOrdered, Clapperboard, Images, FileSpreadsheet,
 } from "lucide-react";
 import { PageSkeleton, EmptyState } from "./States.jsx";
 import { LazyMount, useChunked, heroDelayMs, ThumbImg } from "./Lazy.jsx";
@@ -16,6 +16,7 @@ import KeywordInput from "./KeywordInput.jsx";
 import CopyWorkModal from "./CopyWorkModal.jsx";
 import { enqueue, registerTarget, useUploads, summarize, appendToNewWorkDraft, cancelTarget } from "../uploads";
 import BatchUpload, { batchCount } from "./BatchUpload.jsx";
+import FileRecon from "./FileRecon.jsx";
 import ActTitle from "./ActTitle.jsx";
 import ReorderActivities from "./ReorderActivities.jsx";
 import TeaserPicker from "./TeaserPicker.jsx";
@@ -80,6 +81,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
   const [addOpen, setAddOpen] = useState(false);
   // batch upload: drop several files anywhere on the activity page (managers only)
   const [batchOpen, setBatchOpen] = useState(() => batchCount(projectId) > 0);
+  const [reconOpen, setReconOpen] = useState(false);   // تطبیق اثرهای اکسل با فایل‌ها (FileRecon)
   const [dropFiles, setDropFiles] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const canDrop = !!(admin && project && !(project.templateLocked && !isOwner));
@@ -618,6 +620,13 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                     {!batchOpen && batchCount(project.id) > 0 && <span className="count-badge">{toFa(batchCount(project.id))}</span>}
                   </button>
                 )}
+                {canDrop && (
+                  <button className={`btn ghost sm ${reconOpen ? "on" : ""}`} onClick={() => setReconOpen((v) => !v)}
+                    title="آثاری که از اکسل آمده‌اند را با فایل‌هایشان تطبیق بده و وضعیت را ببین">
+                    <FileSpreadsheet size={14} /> تطبیق فایل‌ها
+                    {!reconOpen && works.filter((w) => w.needsFile).length > 0 && <span className="count-badge warn">{toFa(works.filter((w) => w.needsFile).length)}</span>}
+                  </button>
+                )}
                 {canManage && works.length > 1 && (
                   <button className="btn ghost sm" title="چیدن ترتیب آثار این فعالیت با کشیدن و رها کردن"
                     onClick={() => api.works({ projectId: project.id, sort: "manual" })
@@ -646,6 +655,9 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           />
         )}
 
+        {reconOpen && canDrop && (
+          <FileRecon projectId={project.id} onClose={() => setReconOpen(false)} onChanged={() => setRefresh((x) => x + 1)} />
+        )}
         {batchOpen && canDrop && (
           <BatchUpload
             projectId={project.id} types={types}
@@ -664,6 +676,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
           <AddWork
             projectId={project.id} types={types} reloadMeta={reloadMeta}
             copyFrom={copySource}
+            onImported={() => setReconOpen(true)}
             onAdded={() => {
               setAddOpen(false);
               setCopySource(null);
@@ -797,6 +810,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                 )}
                 <LazyMedia work={w} />
                 <AlbumBadge work={w} />
+                {admin && w.needsFile && <NeedsFileBadge />}
                 <div className="work-meta">
                   <div className="work-top">
                     <span className="chip">{typeLabel(w.type)}</span>
@@ -829,7 +843,7 @@ export default function ProjectPage({ projectId, admin, canEditStats = false, is
                     <input type="checkbox" checked={selectedIds.has(w.id)} onChange={() => toggleSelect(w.id)} />
                   </label>
                 )}
-                <div className="wr-thumb"><LazyMedia work={w} small /><AlbumBadge work={w} /></div>
+                <div className="wr-thumb"><LazyMedia work={w} small /><AlbumBadge work={w} />{admin && w.needsFile && <NeedsFileBadge />}</div>
                 <div className="wr-body">
                   <div className="wr-line1">
                     <span className="chip">{typeLabel(w.type)}</span>
@@ -1118,6 +1132,11 @@ export function albumCount(w) {
   return (w && Array.isArray(w.media) ? w.media : [])
     .filter((m) => { const k = mediaKind(m.url, m.kind); return k === "image" || k === "video"; }).length;
 }
+/* نشانهٔ مدیر: اثر از اکسل آمده و فایلش هنوز وصل نشده (جزئیات در «تطبیق فایل‌ها») */
+function NeedsFileBadge() {
+  return <span className="needs-file-badge" title="این اثر از اکسل آمده و هنوز فایلش وصل نشده">بدون فایل</span>;
+}
+
 export function AlbumBadge({ work }) {
   const n = albumCount(work);
   if (n < 2) return null;
@@ -1145,7 +1164,7 @@ export function gradFor() {
 }
 
 /* ---- add work + Excel import ---- */
-function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
+function AddWork({ projectId, types, reloadMeta, onAdded, onImported, copyFrom, onClose }) {
   const DRAFT_KEY = `madar_draft_work_${projectId}`;
   const savedDraft = !copyFrom ? loadWorkDraft(DRAFT_KEY) : null;
   const [tab, setTab] = useState("manual"); // "manual" | "excel"
@@ -1247,9 +1266,9 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
   const downloadTemplate = () => {
     const sample = [
       { "عنوان": "نمونه تیزر", "نوع": "ویدئو", "محور": "خانواده", "کمپین": "نوروز ۱۴۰۴",
-        "کلیدواژه": "نوروز، خانواده", "شرح": "توضیح نمونه", "تاریخ رویداد": "2025-03-21" },
+        "کلیدواژه": "نوروز، خانواده", "شرح": "توضیح نمونه", "تاریخ رویداد": "2025-03-21", "نام فایل": "teaser-nowruz.mp4" },
       { "عنوان": "نمونه پوستر", "نوع": "پوستر", "محور": "", "کمپین": "",
-        "کلیدواژه": "پوستر", "شرح": "", "تاریخ رویداد": "" },
+        "کلیدواژه": "پوستر", "شرح": "", "تاریخ رویداد": "", "نام فایل": "poster-1.jpg" },
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
@@ -1278,31 +1297,43 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
         return byKey?.key || byLabel?.key || (types[0]?.key || "video");
       };
 
-      let ok = 0, fail = 0;
-      for (const row of rows) {
-        const title = String(row["عنوان"] || row["title"] || "").trim();
-        if (!title) { fail++; continue; }
-        const kws = String(row["کلیدواژه"] || row["keywords"] || "")
-          .split(/[,،]/).map((k) => k.trim()).filter(Boolean);
+      // ردیف‌ها یکجا به سرور می‌روند: آثار قبلاً-ایمپورت‌شده (بدون فایل) با عنوان به ردیف اکسل وصل می‌شوند
+      // و دوباره ساخته نمی‌شوند؛ نام فایل‌ها (ستون «نام فایل») فقط برای تطبیق ذخیره می‌شود
+      const payload = rows.map((row) => {
         const rawDate = String(row["تاریخ رویداد"] || row["event_date"] || "").trim();
-        const event_date = isValidISO(rawDate) ? rawDate : null;
-        await api.addWork({
-          project_id: projectId,
-          title,
+        return {
+          title:      String(row["عنوان"] || row["title"] || "").trim(),
           type:       resolveType(row["نوع"] || row["type"]),
           axis:       String(row["محور"]   || row["axis"]     || "").trim(),
           campaign:   String(row["کمپین"]  || row["campaign"] || "").trim(),
           descr:      String(row["شرح"]    || row["descr"]    || "").trim(),
-          event_date,
-          keywords:   kws,
-        });
-        ok++;
+          event_date: isValidISO(rawDate) ? rawDate : null,
+          keywords:   String(row["کلیدواژه"] || row["keywords"] || "").split(/[,،]/).map((k) => k.trim()).filter(Boolean),
+          file_name:  String(row["نام فایل"] || row["file_name"] || row["file"] || "").trim(),
+        };
+      });
+      // پیش‌نمایش (چیزی ذخیره نمی‌شود): چند اثر به آثار موجود وصل می‌شود و چندتا تازه ساخته می‌شود؛ بعد تأیید
+      const pre = await api.importRows(projectId, payload, true);
+      if (payload.some((p) => p.file_name)) {
+        const msg = `از ${toFa(pre.total)} ردیف: ${toFa(pre.linked)} ردیف به آثار موجود (بدون فایل) وصل می‌شود، ${toFa(pre.created)} اثر تازه ساخته می‌شود`
+          + `${pre.skipped?.length ? `، ${toFa(pre.skipped.length)} ردیف با نام فایل تکراری رد می‌شود` : ""}${pre.noTitle ? `، ${toFa(pre.noTitle)} ردیف بدون عنوان نادیده گرفته می‌شود` : ""}. ادامه بدهم؟`;
+        if (!(await confirmDialog(msg, { confirmLabel: "ادامه و ایمپورت" }))) { setImportLog("ایمپورت لغو شد؛ چیزی ذخیره نشد."); setImporting(false); e.target.value = ""; return; }
       }
-      if (ok > 0) {
-        setImportLog(`✓ ${toFa(ok)} اثر وارد شد${fail ? `، ${toFa(fail)} ردیف بدون عنوان نادیده گرفته شد` : ""}.`);
-        onAdded();   // closes form, resets filters, refetches
+      const rep = await api.importRows(projectId, payload);
+      const parts = [];
+      if (rep.created) parts.push(`${toFa(rep.created)} اثر جدید`);
+      if (rep.linked) parts.push(`${toFa(rep.linked)} اثر از قبل موجود به نام فایل وصل شد`);
+      if (rep.claimed) parts.push(`${toFa(rep.claimed)} فایل از قبل آپلودشده خودکار وصل شد`);
+      const warns = [];
+      if (rep.noTitle) warns.push(`${toFa(rep.noTitle)} ردیف بدون عنوان نادیده گرفته شد`);
+      if (rep.skipped?.length) warns.push(`${toFa(rep.skipped.length)} ردیف با نام فایل تکراری رد شد (${rep.skipped.slice(0, 3).map((x) => x.file_name).join("، ")}${rep.skipped.length > 3 ? "…" : ""})`);
+      if (rep.created + rep.linked > 0) {
+        setImportLog(`✓ ${parts.join("، ") || "انجام شد"}${warns.length ? " — " + warns.join("؛ ") : ""}.`);
+        const hasFiles = payload.some((p) => p.file_name);
+        onAdded();                       // closes form, resets filters, refetches
+        if (hasFiles) onImported?.();    // → صفحهٔ «تطبیق فایل‌ها» باز می‌شود تا فایل‌ها را بیندازند
       } else {
-        setImportLog("هیچ ردیفی عنوان نداشت؛ چیزی وارد نشد. ستون «عنوان» را بررسی کنید.");
+        setImportLog(warns.length ? "چیزی وارد نشد: " + warns.join("؛ ") + "." : "هیچ ردیفی عنوان نداشت؛ چیزی وارد نشد. ستون «عنوان» را بررسی کنید.");
       }
     } catch (err) {
       setImportLog("خطا در خواندن فایل: " + err.message);
@@ -1475,8 +1506,9 @@ function AddWork({ projectId, types, reloadMeta, onAdded, copyFrom, onClose }) {
         <div className="excel-import">
           <p className="muted-sm">
             فایل اکسل باید ستون‌های زیر را داشته باشد:<br />
-            <b>عنوان</b> (اجباری) · نوع · محور · کمپین · کلیدواژه (با ویرگول) · شرح · تاریخ رویداد<br />
-            «نوع» می‌تواند کلید لاتین یا عنوان فارسی باشد (مثل video یا ویدئو). تاریخ به‌صورت میلادی YYYY-MM-DD و اختیاری است.
+            <b>عنوان</b> (اجباری) · نوع · محور · کمپین · کلیدواژه (با ویرگول) · شرح · تاریخ رویداد · <b>نام فایل</b><br />
+            «نوع» می‌تواند کلید لاتین یا عنوان فارسی باشد (مثل video یا ویدئو). تاریخ به‌صورت میلادی YYYY-MM-DD و اختیاری است.<br />
+            «نام فایل» نام فایل همین اثر است (مثل teaser-1.mp4) و جایی نمایش داده نمی‌شود؛ بعد از ایمپورت، فایل‌ها را در «تطبیق فایل‌ها» می‌اندازید و هرکدام با همین نام به اثرش وصل می‌شود. اگر اثری چند فایل دارد، نام‌ها را با | جدا کنید. اگر این آثار قبلاً بدون فایل ایمپورت شده‌اند، دوباره ساخته نمی‌شوند؛ با عنوان به همان‌ها وصل می‌شوند.
           </p>
           <div className="af-row">
             <button className="btn light sm" onClick={downloadTemplate}>

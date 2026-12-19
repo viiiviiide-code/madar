@@ -556,8 +556,17 @@ function hydrateWork(w) {
   const copiedFrom = w.copied_from_work_id
     ? db.prepare("SELECT id, title FROM works WHERE id=?").get(w.copied_from_work_id)
     : null;
+  // file_name (نام فایل اکسل) هیچ‌جا نمایش داده نمی‌شود؛ فقط یک نشانهٔ «هنوز فایل ندارد» برای مدیر
+  const { file_name: expectedFiles, ...pub } = w;
+  let needsFile = false;
+  if (expectedFiles && String(expectedFiles).trim()) {
+    const want = String(expectedFiles).split(/[|\n\r]+/).filter((x) => x.trim()).length;
+    const have = db.prepare("SELECT COUNT(*) c FROM work_media WHERE work_id=? AND expect IS NOT NULL").get(w.id).c;
+    needsFile = have < want;
+  }
   return {
-    ...w,
+    ...pub,
+    needsFile,
     templateLocked: isTemplateLockedForProject(w.project_id),
     statsHiddenBy: statsHiddenBy(w.project_id, w.hide_stats),
     copiedFrom: copiedFrom ? { id: copiedFrom.id, title: copiedFrom.title } : null,
@@ -1230,10 +1239,14 @@ function firstDisplayableMediaUrl(media) {
   return item ? item.url : null;
 }
 function saveMedia(workId, media) {
+  // نام اصلی/جایگاه اکسلِ فایل‌های وصل‌شده (recon.js) با ویرایش اثر از بین نرود: بر اساس آدرس نگه داشته می‌شود
+  const keep = new Map(db.prepare("SELECT url,orig_name,expect,link_mode FROM work_media WHERE work_id=?").all(workId).map((r) => [r.url, r]));
   db.prepare("DELETE FROM work_media WHERE work_id=?").run(workId);
-  const ins = db.prepare("INSERT INTO work_media (work_id,url,kind,sort_order) VALUES (?,?,?,?)");
-  (media || []).filter((m) => m && m.url).forEach((m, i) =>
-    ins.run(workId, m.url, m.kind || "image", i));
+  const ins = db.prepare("INSERT INTO work_media (work_id,url,kind,sort_order,orig_name,expect,link_mode) VALUES (?,?,?,?,?,?,?)");
+  (media || []).filter((m) => m && m.url).forEach((m, i) => {
+    const k = keep.get(m.url) || {};
+    ins.run(workId, m.url, m.kind || "image", i, k.orig_name || null, k.expect || null, k.link_mode || null);
+  });
 }
 
 app.post("/api/works", requireAdmin, (req, res) => {
@@ -1390,6 +1403,9 @@ app.post("/api/works/:id/duplicate", requireAdmin, (req, res) => {
 
   res.json({ ...hydrateWork(db.prepare("SELECT * FROM works WHERE id=?").get(newId)), moved: move });
 });
+
+/* تطبیق اثرهای اکسل با فایل‌های آپلودشده (نام فایل در اکسل ← فایل) — recon.js */
+const recon = require("./recon").create(app, { db, requireAdmin, canSeeProject, requireProjectUnlocked, saveKeywords });
 
 /* similar works: shares >=1 keyword (OR), ranked by shared count —
    scoped to the same template (or, if the work's activity has no template, just that activity) */

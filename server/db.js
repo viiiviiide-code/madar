@@ -181,6 +181,26 @@ addCol("templates", "created_by", "INTEGER"); // who made this template — lets
 // templates stay visible to them even though other admins' own templates are now hidden from them
 addCol("projects", "created_by", "INTEGER"); // same idea, for an activity made with no template at all
 
+// تطبیق اثرهای اکسل با فایل‌ها (recon.js): file_name = نام (یا نام‌های |-جداشدهٔ) فایلی که اکسل برای اثر نوشته؛
+// هیچ‌جای سایت نمایش داده نمی‌شود. روی هر فایل وصل‌شده: نام اصلی آپلود، و اینکه کدام نام اکسل را برآورده می‌کند
+addCol("works", "file_name", "TEXT");
+addCol("work_media", "orig_name", "TEXT");
+addCol("work_media", "expect", "TEXT");
+addCol("work_media", "link_mode", "TEXT"); // 'auto' | 'manual'
+db.exec(`
+CREATE TABLE IF NOT EXISTS loose_files (   -- فایل آپلودشده‌ای که هنوز به هیچ اثری وصل نیست
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER,
+  url TEXT,
+  kind TEXT,
+  orig_name TEXT,
+  size INTEGER,
+  created_at TEXT,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_loose_project ON loose_files(project_id);
+`);
+
 /* read-path indexes. every work card is looked up by work_id / project_id; without these each
    lookup scans the whole table. IF NOT EXISTS makes it idempotent, and it never touches row data. */
 db.exec(`

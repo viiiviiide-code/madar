@@ -125,6 +125,13 @@ export const api = {
   },
   work: (id) => get("/api/works/" + id),
   addWork: (w) => send("POST")("/api/works", w),
+  // تطبیق اثرهای اکسل با فایل‌ها (server/recon.js)
+  importRows: (projectId, rows, dry = false) => send("POST")(`/api/projects/${projectId}/import-rows`, { rows, dry }),
+  claimFile: (projectId, f) => send("POST")(`/api/projects/${projectId}/files/claim`, f),
+  recon: (projectId) => get(`/api/projects/${projectId}/recon`),
+  attachFile: (projectId, looseId, workId, expect) => send("POST")(`/api/projects/${projectId}/files/attach`, { loose_id: looseId, work_id: workId, expect }),
+  detachFile: (workId, mediaId) => send("POST")(`/api/works/${workId}/files/detach`, { media_id: mediaId }),
+  dropLooseFile: (projectId, looseId) => del(`/api/projects/${projectId}/files/${looseId}`),
   updateWork: (id, w) => send("PUT")("/api/works/" + id, w),
   updateWorkEngagement: (id, patch) => send("PUT")(`/api/works/${id}/engagement`, patch),
   delWork: (id) => del("/api/works/" + id),
